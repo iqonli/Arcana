@@ -69,7 +69,7 @@ fun PromptTemplatesScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
-    var selectedGroup by remember { mutableStateOf(PromptTemplateGroup.CLAUDE) }
+    var selectedGroup by remember { mutableStateOf(PromptTemplateGroup.EXPORT) }
     val drafts = remember { mutableStateMapOf<PromptTemplateId, String>() }
     var previewTitle by remember { mutableStateOf<String?>(null) }
     var previewText by remember { mutableStateOf<String?>(null) }
