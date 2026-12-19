@@ -120,6 +120,14 @@ class ReadingScriptTest {
     }
 
     @Test
+    fun `an English language instruction keeps the English grammar`() {
+        val script = ReadingScript.of(three, language = "English")
+        assertTrue(script.system.contains("Write the reading in English."))
+        assertTrue(script.turns[0].grammar.contains("\\"You\\""))
+        assertFalse(script.turns[0].grammar.contains("\\"你\\""))
+    }
+
+    @Test
     fun `every spread and card makes a prompt without a dash`() {
         Fixtures.spreads.values.forEach { spread ->
             val ids = Fixtures.cards.keys.shuffled(java.util.Random(spread.id.hashCode().toLong())).take(spread.positions.size)
