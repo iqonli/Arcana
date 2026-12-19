@@ -170,7 +170,6 @@
     <string name="prompt_tpl_group_claude">云端 Claude</string>
     <string name="prompt_tpl_group_local">本地模型</string>
     <string name="prompt_tpl_group_export">生成提示词</string>
-    <string name="prompt_tpl_local_note">GBNF 语法约束的是输出结构而非语义。句数、开头人称、Token 上限、Opening、标题、recap 及上下文重建仍由应用自动维护。</string>
     <string name="prompt_tpl_badge_default">默认</string>
     <string name="prompt_tpl_badge_custom">已自定义</string>
     <string name="prompt_tpl_placeholder">留空使用默认提示词</string>
