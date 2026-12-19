@@ -118,8 +118,10 @@ class ReadingFlowViewModel @Inject constructor(
         val current = _state.value
         val spread = current.spread ?: return
         if (current.isComputingShuffle) return
+        // Claim the shuffle synchronously so repeated callbacks cannot open a gap
+        // before the coroutine is scheduled.
+        _state.update { it.copy(isComputingShuffle = true, error = null) }
         viewModelScope.launch {
-            _state.update { it.copy(isComputingShuffle = true, error = null) }
             try {
                 val questionInput = DrawQuestionInput(
                     originalText = current.question,
