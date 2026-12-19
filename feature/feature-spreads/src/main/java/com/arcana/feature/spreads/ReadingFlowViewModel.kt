@@ -161,7 +161,7 @@ class ReadingFlowViewModel @Inject constructor(
                     it.copy(
                         drawn = drawn,
                         stage = ReadingStage.READING,
-                        meditationPhase = MeditationPhase.SETTLING,
+                        meditationPhase = MeditationPhase.READY,
                         isRevealed = false,
                         error = null,
                     )
