@@ -123,4 +123,5 @@
     <string name="spreads_shuffle_failed_retry">Shuffle failed: %1$s. Hold again to retry.</string>
     <string name="custom_spread_pool_error_title">Card pool cannot be satisfied</string>
     <string name="custom_spread_pool_error_body">Too many positions require the same limited card category for a 78-card deck. Please widen the card pool for one or more positions.</string>
+    <string name="spreads_prompt_language">Write the reading in %1$s.</string>
 </resources>
