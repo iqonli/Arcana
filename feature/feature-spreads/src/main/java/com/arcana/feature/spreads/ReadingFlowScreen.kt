@@ -222,7 +222,7 @@ fun ReadingFlowScreen(
                         onContinue = viewModel::startShuffle,
                     )
                     ReadingStage.SHUFFLING -> MeditationHoldStage(
-                        isComputing = state.isComputingShuffle || state.stage == ReadingStage.READING,
+                        isComputing = state.isComputingShuffle || stage != state.stage,
                         errorMessage = state.error,
                         onHoldCompleted = viewModel::completeMeditationHold,
                     )
@@ -374,8 +374,18 @@ private fun MeditationHoldStage(
     val context = LocalContext.current
     val collector = remember { MeditationSeedCollector(context) }
     var isHolding by remember { mutableStateOf(false) }
+    var isCompletingHold by remember { mutableStateOf(false) }
     var showDataDialog by remember { mutableStateOf(false) }
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
+
+    // Take over the settling UI synchronously on release, before the ViewModel coroutine starts.
+    val showComputing = isComputing || isCompletingHold
+
+    LaunchedEffect(isComputing, errorMessage) {
+        if (isComputing || errorMessage != null) {
+            isCompletingHold = false
+        }
+    }
 
     DisposableEffect(collector) {
         onDispose { collector.cancelHold() }
@@ -389,7 +399,7 @@ private fun MeditationHoldStage(
                 .fillMaxWidth()
                 .onSizeChanged { areaSize = it }
                 .pointerInteropFilter { event ->
-                    if (isComputing || showDataDialog) return@pointerInteropFilter true
+                    if (showComputing || showDataDialog) return@pointerInteropFilter true
                     val w = areaSize.width.toFloat().coerceAtLeast(1f)
                     val h = areaSize.height.toFloat().coerceAtLeast(1f)
                     when (event.actionMasked) {
@@ -403,15 +413,20 @@ private fun MeditationHoldStage(
                             true
                         }
                         MotionEvent.ACTION_UP -> {
-                            isHolding = false
                             val bundle = collector.finishHold(event, w, h)
+                            isHolding = false
                             if (bundle != null) {
+                                // Update local Compose state before notifying the ViewModel.
+                                isCompletingHold = true
                                 onHoldCompleted(bundle)
+                            } else {
+                                isCompletingHold = false
                             }
                             true
                         }
                         MotionEvent.ACTION_CANCEL -> {
                             isHolding = false
+                            isCompletingHold = false
                             collector.cancelHold()
                             true
                         }
@@ -423,7 +438,7 @@ private fun MeditationHoldStage(
             verticalArrangement = Arrangement.Center,
         ) {
             when {
-                isComputing -> {
+                showComputing -> {
                     ShuffleAnimation()
                     Text(
                         text = stringResource(R.string.spreads_hold_settling_title),
@@ -474,7 +489,7 @@ private fun MeditationHoldStage(
             }
         }
 
-        if (!isHolding && !isComputing) {
+        if (!isHolding && !showComputing) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
