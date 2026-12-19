@@ -436,6 +436,7 @@ Heading to use: {{heading}}
             PromptVariableSpec("{{question}}", "问题", "Question"),
             PromptVariableSpec("{{#if has_question}}...{{/if}}", "问题条件", "If question"),
             PromptVariableSpec("{{tone}}", "风格", "Tone"),
+            PromptVariableSpec("{{language}}", "语言", "Language"),
             PromptVariableSpec("{{cards_text}}", "完整牌面", "Cards text"),
             PromptVariableSpec(
                 """{{#each cards}}
@@ -466,7 +467,7 @@ Keywords: {{keywords}}
         )
         PromptTemplateId.LOCAL_SUMMARY -> setOf("total", "spread_name", "question", "has_question")
         PromptTemplateId.EXPORT_PROMPT -> setOf(
-            "spread_name", "positions_text", "question", "has_question", "tone", "cards_text",
+            "spread_name", "positions_text", "question", "has_question", "tone", "language", "cards_text",
         )
     }
 
@@ -534,6 +535,7 @@ Keywords: {{keywords}}
 
             {{#if has_question}}Question: {{question}}
             {{/if}}Tone: {{tone}}
+            Answer in {{language}}.
 
             Drawn cards:
             {{cards_text}}
