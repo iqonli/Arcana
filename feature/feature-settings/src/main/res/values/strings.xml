@@ -173,7 +173,6 @@
     <string name="prompt_tpl_group_claude">Claude</string>
     <string name="prompt_tpl_group_local">Local LLM</string>
     <string name="prompt_tpl_group_export">Export</string>
-    <string name="prompt_tpl_local_note"></string>
     <string name="prompt_tpl_badge_default">Default</string>
     <string name="prompt_tpl_badge_custom">Custom</string>
     <string name="prompt_tpl_placeholder">Leave blank to use the default prompt.</string>
