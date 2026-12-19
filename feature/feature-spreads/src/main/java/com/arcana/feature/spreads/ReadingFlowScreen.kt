@@ -5,12 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -201,39 +197,31 @@ fun ReadingFlowScreen(
         when {
             state.spreadNotFound -> Centered(padding, stringResource(R.string.spreads_spread_gone))
             spread == null -> Centered(padding, "")
-            else -> AnimatedContent(
-                targetState = state,
-                contentKey = { it.stage },
-                label = "reading-stage",
-                modifier = Modifier.padding(padding).fillMaxSize(),
-                transitionSpec = {
-                    EnterTransition.None togetherWith ExitTransition.None
-                },
-            ) { contentState ->
-                when (contentState.stage) {
+            else -> Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+                when (state.stage) {
                     ReadingStage.QUESTION -> QuestionStage(
-                        state = contentState,
+                        state = state,
                         onQuestionChange = viewModel::onQuestionChanged,
                         onToggleReversed = viewModel::onToggleReversed,
                         onToneChange = viewModel::onToneChanged,
                         onContinue = viewModel::startShuffle,
                     )
                     ReadingStage.SHUFFLING -> MeditationHoldStage(
-                        phase = contentState.meditationPhase,
-                        errorMessage = contentState.error,
+                        phase = state.meditationPhase,
+                        errorMessage = state.error,
                         onHoldStarted = viewModel::onMeditationHoldStarted,
                         onHoldCancelled = viewModel::onMeditationHoldCancelled,
                         onHoldCompleted = viewModel::completeMeditationHold,
                     )
-                    ReadingStage.READING -> if (!contentState.isRevealed) {
+                    ReadingStage.READING -> if (!state.isRevealed) {
                         UnrevealedDeckStage()
                     } else ReadingPage(
-                        state = contentState,
+                        state = state,
                         downloads = viewModel.installable.mapNotNull { spec -> modelStates[spec.id]?.let { spec to it } },
                         onCardClick = onCardClick,
                         onRetry = viewModel::requestInterpretation,
-                        onInstall = viewModel::install,
-                        onPause = viewModel::pauseInstall,
+                        onInstall = viewModel.install,
+                        onPause = viewModel.pauseInstall,
                     )
                 }
             }
