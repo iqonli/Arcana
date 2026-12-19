@@ -13,7 +13,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.arcana.app"
+        applicationId = "com.arcana.iqonli"
         minSdk = 26
         targetSdk = 35
         // CI passes -PappVersionCode / -PappVersionName, derived from the workflow run number so
