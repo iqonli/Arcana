@@ -171,6 +171,7 @@ data class ReadingScript(
                     "tone" to PromptValue.Text(tone.name.lowercase(Locale.ROOT).replaceFirstChar(Char::uppercase)),
                     "tone_hint" to PromptValue.Text(voice(tone)),
                     "language" to PromptValue.Text(language.orEmpty()),
+                    "has_language" to PromptValue.Flag(!language.isNullOrBlank()),
                 )
                 val rendered = PromptTemplateEngine.render(customTemplate, ctx)
                 if (rendered is RenderResult.Success) return rendered.text
