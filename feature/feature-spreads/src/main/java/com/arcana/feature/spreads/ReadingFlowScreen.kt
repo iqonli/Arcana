@@ -374,16 +374,23 @@ private fun MeditationHoldStage(
     val context = LocalContext.current
     val collector = remember { MeditationSeedCollector(context) }
     var isHolding by remember { mutableStateOf(false) }
+    var hasStartedHold by remember { mutableStateOf(false) }
     var isCompletingHold by remember { mutableStateOf(false) }
     var showDataDialog by remember { mutableStateOf(false) }
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
 
     // Take over the settling UI synchronously on release, before the ViewModel coroutine starts.
-    val showComputing = isComputing || isCompletingHold
+    // Once the user has started the gesture, never fall back to the ready prompt
+    // between release and the ViewModel's terminal state transition.
+    val showComputing = isComputing || isCompletingHold || (hasStartedHold && !isHolding)
 
     LaunchedEffect(isComputing, errorMessage) {
-        if (isComputing || errorMessage != null) {
+        if (isComputing) {
             isCompletingHold = false
+        }
+        if (errorMessage != null) {
+            isCompletingHold = false
+            hasStartedHold = false
         }
     }
 
@@ -404,6 +411,7 @@ private fun MeditationHoldStage(
                     val h = areaSize.height.toFloat().coerceAtLeast(1f)
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
+                            hasStartedHold = true
                             isHolding = true
                             collector.startHold(event, w, h)
                             true
@@ -421,12 +429,14 @@ private fun MeditationHoldStage(
                                 onHoldCompleted(bundle)
                             } else {
                                 isCompletingHold = false
+                                hasStartedHold = false
                             }
                             true
                         }
                         MotionEvent.ACTION_CANCEL -> {
                             isHolding = false
                             isCompletingHold = false
+                            hasStartedHold = false
                             collector.cancelHold()
                             true
                         }
