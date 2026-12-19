@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,7 @@ fun PromptTemplatesScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var selectedGroup by remember { mutableStateOf(PromptTemplateGroup.CLAUDE) }
+    val drafts = remember { mutableStateMapOf<PromptTemplateId, String>() }
     var previewTitle by remember { mutableStateOf<String?>(null) }
     var previewText by remember { mutableStateOf<String?>(null) }
 
@@ -142,8 +144,13 @@ fun PromptTemplatesScreen(
                     title = title,
                     description = desc,
                     savedValue = state.saved.get(id),
+                    draftValue = drafts[id] ?: state.saved.get(id),
                     chinese = chinese,
-                    onSave = { viewModel.save(id, it, savedMsg) },
+                    onDraftChange = { drafts[id] = it },
+                    onSave = {
+                        drafts.remove(id)
+                        viewModel.save(id, it, savedMsg)
+                    },
                     onPreview = { draft ->
                         val effective = draft.ifBlank { PromptTemplateCatalog.defaultEditableTemplate(id) }
                         val sample = PromptTemplateCatalog.sampleContext(chinese)
@@ -195,12 +202,14 @@ private fun TemplateEditorCard(
     title: String,
     description: String,
     savedValue: String,
+    draftValue: String,
     chinese: Boolean,
+    onDraftChange: (String) -> Unit,
     onSave: (String) -> Unit,
     onPreview: (String) -> Unit,
 ) {
     var field by remember(id, savedValue) {
-        mutableStateOf(TextFieldValue(savedValue, TextRange(savedValue.length)))
+        mutableStateOf(TextFieldValue(draftValue, TextRange(draftValue.length)))
     }
     val validation = remember(id, field.text) {
         PromptTemplateCatalog.validateTemplate(id, field.text)
@@ -245,7 +254,10 @@ private fun TemplateEditorCard(
 
             OutlinedTextField(
                 value = field,
-                onValueChange = { field = it },
+                onValueChange = {
+                    field = it
+                    onDraftChange(it.text)
+                },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 6,
                 maxLines = 14,
@@ -284,6 +296,7 @@ private fun TemplateEditorCard(
                             val updated = current.replaceRange(start, end, spec.insertText)
                             val cursor = start + spec.insertText.length
                             field = TextFieldValue(updated, TextRange(cursor))
+                            onDraftChange(updated)
                         },
                         shape = RoundedCornerShape(999.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -307,6 +320,7 @@ private fun TemplateEditorCard(
                     onClick = {
                         val def = PromptTemplateCatalog.defaultEditableTemplate(id)
                         field = TextFieldValue(def, TextRange(def.length))
+                        onDraftChange(def)
                     },
                 ) {
                     Text(stringResource(R.string.prompt_tpl_load_default))
