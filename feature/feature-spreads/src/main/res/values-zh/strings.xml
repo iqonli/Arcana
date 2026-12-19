@@ -117,4 +117,8 @@
     <string name="spreads_hold_privacy_note">本次长按期间的触控与设备传感器数据，仅在本机用于生成本次抽牌的随机种子。数据不会上传，也不会保存为个人记录。</string>
     <string name="spreads_ready_to_reveal">%1$d 张牌已落定，点击翻开查看。</string>
     <string name="spreads_reveal_cards">翻开</string>
+    <string name="spreads_shuffle_failed">洗牌失败，请重试。</string>
+    <string name="spreads_shuffle_failed_retry">洗牌失败：%1$s。请重新长按重试。</string>
+    <string name="custom_spread_pool_error_title">抽牌范围无解</string>
+    <string name="custom_spread_pool_error_body">当前牌阵中限制到少数类别的位置数量超过了 78 张标准塔罗牌的可用张数，请放宽部分位置的抽牌范围。</string>
 </resources>

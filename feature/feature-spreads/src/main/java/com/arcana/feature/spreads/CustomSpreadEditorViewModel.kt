@@ -10,6 +10,7 @@ import com.arcana.core.domain.model.Spread
 import com.arcana.core.domain.model.SpreadDifficulty
 import com.arcana.core.domain.model.SpreadLayout
 import com.arcana.core.domain.repository.SpreadRepository
+import com.arcana.core.domain.shuffle.CardPoolMatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,7 @@ data class CustomSpreadEditorUiState(
     val isDirty: Boolean = false,
     /** True while the discard-confirm dialog is open. */
     val showDiscardConfirm: Boolean = false,
+    val poolInfeasibleError: Boolean = false,
 )
 
 /**
@@ -153,7 +155,7 @@ class CustomSpreadEditorViewModel @Inject constructor(
             val updated = it.positions.toMutableList()
             val existingIdx = updated.indexOfFirst { p -> p.index == draft.index }
             if (existingIdx >= 0) updated[existingIdx] = pos else updated += pos
-            it.copy(positions = updated, draft = null, isDirty = true)
+            it.copy(positions = updated, draft = null, isDirty = true, poolInfeasibleError = false)
         }
     }
 
@@ -165,7 +167,7 @@ class CustomSpreadEditorViewModel @Inject constructor(
                 // and DrawnCard.positionIndex in sync after a delete.
                 .sortedBy { it.index }
                 .mapIndexed { i, pos -> pos.copy(index = i + 1) }
-            current.copy(positions = survivors, draft = null, isDirty = true)
+            current.copy(positions = survivors, draft = null, isDirty = true, poolInfeasibleError = false)
         }
     }
 
@@ -184,9 +186,15 @@ class CustomSpreadEditorViewModel @Inject constructor(
 
     fun cancelDiscard() = _state.update { it.copy(showDiscardConfirm = false) }
 
+    fun dismissPoolError() = _state.update { it.copy(poolInfeasibleError = false) }
+
     fun saveSpread(onSaved: (spreadId: String) -> Unit) {
         val current = _state.value
         if (current.name.isBlank() || current.positions.isEmpty()) return
+        if (!CardPoolMatcher.canSatisfyStandardDeck(current.positions)) {
+            _state.update { it.copy(poolInfeasibleError = true) }
+            return
+        }
         viewModelScope.launch {
             val id = current.editingExistingId
                 ?: "custom-${System.currentTimeMillis().toString(16)}"

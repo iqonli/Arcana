@@ -52,6 +52,10 @@ data class RawHoldCaptureBundle(
     val touchRecords: List<TouchSampleRecord>,
     val sensorRecords: List<SensorSampleRecord>,
     val accuracyRecords: List<SensorAccuracyRecord>,
+    val windowTruncated: Boolean = false,
+    val droppedTouchCount: Int = 0,
+    val droppedSensorCounts: Map<Int, Int> = emptyMap(),
+    val droppedAccuracyCount: Int = 0,
 )
 
 data class DrawSeedInput(
@@ -60,9 +64,51 @@ data class DrawSeedInput(
 )
 
 /**
- * Collects raw touch (including historical points) and available motion/environment
- * sensor events during a single long-press meditation hold. All records live strictly
- * in memory for the current session and are discarded on cancel/finish.
+ * Rolling 60-second bounded ring buffer preserving the most recent entries
+ * and tracking how many older entries were evicted.
+ */
+private class RollingRingBuffer<T>(
+    private val maxCapacity: Int,
+    private val maxWindowNanos: Long,
+    private val timestampOf: (T) -> Long,
+) {
+    private val deque = ArrayDeque<T>(minOf(maxCapacity, 256))
+    var droppedCount: Int = 0
+        private set
+
+    fun add(item: T, nowNano: Long) {
+        evictExpired(nowNano)
+        while (deque.size >= maxCapacity) {
+            deque.removeFirst()
+            droppedCount++
+        }
+        deque.addLast(item)
+    }
+
+    fun snapshot(nowNano: Long): List<T> {
+        evictExpired(nowNano)
+        return deque.toList()
+    }
+
+    fun clear() {
+        deque.clear()
+        droppedCount = 0
+    }
+
+    private fun evictExpired(nowNano: Long) {
+        val cutoff = nowNano - maxWindowNanos
+        while (deque.isNotEmpty() && timestampOf(deque.first()) < cutoff) {
+            deque.removeFirst()
+            droppedCount++
+        }
+    }
+}
+
+/**
+ * Collects touch (including historical points) and available motion/environment
+ * sensor events during a long-press meditation hold. Uses a rolling 60-second
+ * window with separate per-category ring buffers so long holds cannot exhaust
+ * memory. Eviction counts are explicitly recorded in [RawHoldCaptureBundle].
  */
 class MeditationSeedCollector(context: Context) : SensorEventListener {
 
@@ -72,9 +118,18 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
     private val lock = Any()
     private var active = false
     private var downNano = 0L
-    private val touchRecords = mutableListOf<TouchSampleRecord>()
-    private val sensorRecords = mutableListOf<SensorSampleRecord>()
-    private val accuracyRecords = mutableListOf<SensorAccuracyRecord>()
+
+    private val touchBuffer = RollingRingBuffer<TouchSampleRecord>(
+        maxCapacity = MAX_TOUCH_RECORDS,
+        maxWindowNanos = MAX_WINDOW_NANOS,
+        timestampOf = { it.elapsedRealtimeNanos },
+    )
+    private val sensorBuffers = mutableMapOf<Int, RollingRingBuffer<SensorSampleRecord>>()
+    private val accuracyBuffer = RollingRingBuffer<SensorAccuracyRecord>(
+        maxCapacity = MAX_ACCURACY_RECORDS,
+        maxWindowNanos = MAX_WINDOW_NANOS,
+        timestampOf = { it.callbackTimestampNanos },
+    )
 
     private val watchedTypes = intArrayOf(
         Sensor.TYPE_ACCELEROMETER,
@@ -86,9 +141,7 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
     fun startHold(event: MotionEvent, widthPx: Float, heightPx: Float) {
         synchronized(lock) {
             if (active) return
-            touchRecords.clear()
-            sensorRecords.clear()
-            accuracyRecords.clear()
+            clearBuffersLocked()
             downNano = SystemClock.elapsedRealtimeNanos()
             active = true
             recordMotionEventLocked(event, widthPx, heightPx)
@@ -109,13 +162,34 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
             if (!active) return null
             recordMotionEventLocked(event, widthPx, heightPx)
             val upNano = SystemClock.elapsedRealtimeNanos()
+            val touchSnap = touchBuffer.snapshot(upNano)
+            val droppedTouch = touchBuffer.droppedCount
+
+            val sensorSnap = mutableListOf<SensorSampleRecord>()
+            val droppedSensors = mutableMapOf<Int, Int>()
+            for ((type, buf) in sensorBuffers) {
+                sensorSnap.addAll(buf.snapshot(upNano))
+                if (buf.droppedCount > 0) {
+                    droppedSensors[type] = buf.droppedCount
+                }
+            }
+            sensorSnap.sortBy { it.sensorTimestampNanos }
+
+            val accSnap = accuracyBuffer.snapshot(upNano)
+            val droppedAcc = accuracyBuffer.droppedCount
+            val truncated = droppedTouch > 0 || droppedSensors.isNotEmpty() || droppedAcc > 0
+
             val bundle = RawHoldCaptureBundle(
                 downNano = downNano,
                 upNano = upNano,
                 durationNano = (upNano - downNano).coerceAtLeast(0L),
-                touchRecords = touchRecords.toList(),
-                sensorRecords = sensorRecords.toList(),
-                accuracyRecords = accuracyRecords.toList(),
+                touchRecords = touchSnap,
+                sensorRecords = sensorSnap,
+                accuracyRecords = accSnap,
+                windowTruncated = truncated,
+                droppedTouchCount = droppedTouch,
+                droppedSensorCounts = droppedSensors.toMap(),
+                droppedAccuracyCount = droppedAcc,
             )
             clearLocked()
             return bundle
@@ -132,9 +206,14 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
     private fun clearLocked() {
         active = false
         downNano = 0L
-        touchRecords.clear()
-        sensorRecords.clear()
-        accuracyRecords.clear()
+        clearBuffersLocked()
+    }
+
+    private fun clearBuffersLocked() {
+        touchBuffer.clear()
+        sensorBuffers.values.forEach { it.clear() }
+        sensorBuffers.clear()
+        accuracyBuffer.clear()
     }
 
     private fun registerSensors() {
@@ -156,12 +235,11 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
         val action = event.actionMasked
         val pointerCount = event.pointerCount
 
-        // Historical samples first, preserving their own timestamps
         val historySize = event.historySize
         for (h in 0 until historySize) {
             val hTimeMs = event.getHistoricalEventTime(h)
             for (p in 0 until pointerCount) {
-                touchRecords.add(
+                touchBuffer.add(
                     TouchSampleRecord(
                         action = action,
                         eventTimeMs = hTimeMs,
@@ -176,14 +254,14 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
                         touchMinor = event.getHistoricalTouchMinor(p, h),
                         isHistorical = true,
                     ),
+                    nowNano,
                 )
             }
         }
 
-        // Current samples
         val eventTimeMs = event.eventTime
         for (p in 0 until pointerCount) {
-            touchRecords.add(
+            touchBuffer.add(
                 TouchSampleRecord(
                     action = action,
                     eventTimeMs = eventTimeMs,
@@ -198,6 +276,7 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
                     touchMinor = event.getTouchMinor(p),
                     isHistorical = false,
                 ),
+                nowNano,
             )
         }
     }
@@ -205,14 +284,24 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
     override fun onSensorChanged(event: SensorEvent?) {
         if (event == null) return
         val valuesCopy = event.values.copyOf()
+        val sensorType = event.sensor.type
+        val sensorTs = event.timestamp
         synchronized(lock) {
             if (!active) return
-            sensorRecords.add(
+            val buf = sensorBuffers.getOrPut(sensorType) {
+                RollingRingBuffer(
+                    maxCapacity = MAX_SENSOR_RECORDS_PER_TYPE,
+                    maxWindowNanos = MAX_WINDOW_NANOS,
+                    timestampOf = { it.sensorTimestampNanos },
+                )
+            }
+            buf.add(
                 SensorSampleRecord(
-                    sensorType = event.sensor.type,
-                    sensorTimestampNanos = event.timestamp,
+                    sensorType = sensorType,
+                    sensorTimestampNanos = sensorTs,
                     values = valuesCopy,
                 ),
+                sensorTs,
             )
         }
     }
@@ -221,14 +310,22 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
         val nowNano = SystemClock.elapsedRealtimeNanos()
         synchronized(lock) {
             if (!active) return
-            accuracyRecords.add(
+            accuracyBuffer.add(
                 SensorAccuracyRecord(
                     sensorType = sensor?.type,
                     accuracy = accuracy,
                     callbackTimestampNanos = nowNano,
                 ),
+                nowNano,
             )
         }
+    }
+
+    companion object {
+        const val MAX_WINDOW_NANOS: Long = 60_000_000_000L
+        const val MAX_TOUCH_RECORDS: Int = 4_096
+        const val MAX_SENSOR_RECORDS_PER_TYPE: Int = 4_096
+        const val MAX_ACCURACY_RECORDS: Int = 512
     }
 }
 
@@ -250,10 +347,8 @@ object DrawSeedBuilder {
         val baos = ByteArrayOutputStream(4096)
         val out = DataOutputStream(baos)
 
-        // Session domain tag
         writeLengthPrefixed(out, SESSION_DOMAIN_TAG)
 
-        // OS SecureRandom entropy bytes
         out.writeByte(0x01)
         writeLengthPrefixed(out, secureBytes)
 
@@ -263,14 +358,20 @@ object DrawSeedBuilder {
         out.writeLong(input.question.capturedAtNano)
         writeLengthPrefixed(out, input.question.originalText.toByteArray(Charsets.UTF_8))
 
-        // Hold timing
         val bundle = input.holdCapture
         out.writeByte(0x03)
         out.writeLong(bundle.downNano)
         out.writeLong(bundle.upNano)
         out.writeLong(bundle.durationNano)
+        out.writeBoolean(bundle.windowTruncated)
+        out.writeInt(bundle.droppedTouchCount)
+        out.writeInt(bundle.droppedAccuracyCount)
+        out.writeInt(bundle.droppedSensorCounts.size)
+        for ((type, count) in bundle.droppedSensorCounts.entries.sortedBy { it.key }) {
+            out.writeInt(type)
+            out.writeInt(count)
+        }
 
-        // Touch samples
         out.writeByte(0x04)
         out.writeInt(bundle.touchRecords.size)
         for (t in bundle.touchRecords) {
@@ -288,7 +389,6 @@ object DrawSeedBuilder {
             out.writeBoolean(t.isHistorical)
         }
 
-        // Sensor samples
         out.writeByte(0x05)
         out.writeInt(bundle.sensorRecords.size)
         for (s in bundle.sensorRecords) {
@@ -300,7 +400,6 @@ object DrawSeedBuilder {
             }
         }
 
-        // Sensor accuracy events
         out.writeByte(0x06)
         out.writeInt(bundle.accuracyRecords.size)
         for (a in bundle.accuracyRecords) {

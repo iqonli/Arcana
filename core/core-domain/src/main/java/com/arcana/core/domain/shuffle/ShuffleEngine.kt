@@ -21,6 +21,24 @@ enum class ArcanaType {
     MINOR,
 }
 
+enum class ShuffleStage {
+    FISHER_YATES_1,
+    STOCHASTIC_2D_FLOW,
+    OVERHAND_STRIP,
+    THREE_WAY_CUT,
+    FISHER_YATES_FINAL,
+}
+
+data class ShuffleStageSnapshot(
+    val stage: ShuffleStage,
+    val flipsCount: Int,
+    val deckSnapshot: List<CardState>,
+)
+
+fun interface StageObserver {
+    fun onStageCompleted(snapshot: ShuffleStageSnapshot)
+}
+
 data class CardIdentity(
     val id: Int,
     val arcanaType: ArcanaType,
@@ -50,17 +68,25 @@ data class DrawResult(
 )
 
 /**
- * Single-draw session boundary. Owns a defensive copy of the session seed and the
- * single RNG shared by all five shuffle stages.
+ * Single-draw session boundary.
+ *
+ * Production callers always pass only [seed], so the session RNG is strictly derived
+ * from [seed] and can never mismatch it. Tests may use [forTesting] to inject a
+ * recording/controlled PRNG.
  */
-class DrawSession(
+class DrawSession private constructor(
     seed: ByteArray,
-    val rng: Random = Sha512CounterDrbgRandom(seed),
+    val rng: Random,
 ) {
     private val _seed: ByteArray = seed.copyOf()
 
     val seed: ByteArray
         get() = _seed.copyOf()
+
+    constructor(seed: ByteArray) : this(
+        seed = seed.copyOf(),
+        rng = Sha512CounterDrbgRandom(seed),
+    )
 
     companion object {
         fun fromSecureRandom(bytes: Int = 64): DrawSession {
@@ -68,12 +94,18 @@ class DrawSession(
             SecureRandom().nextBytes(seed)
             return DrawSession(seed)
         }
+
+        internal fun forTesting(seed: ByteArray, rng: Random): DrawSession =
+            DrawSession(seed = seed.copyOf(), rng = rng)
     }
 }
 
 /**
- * Deterministic SHA-512 Counter DRBG consuming the full session seed (e.g. 64 bytes)
- * without truncating it to a 64-bit Long.
+ * Custom project-specific deterministic PRNG backed by SHA-512 in counter mode.
+ * Consumes the full session seed (e.g. 64 bytes) without truncating it to a 64-bit Long,
+ * and uses rejection sampling in [nextInt] to avoid modulo bias.
+ *
+ * Note: this is a lightweight custom counter generator, not a NIST SP 800-90A DRBG.
  */
 class Sha512CounterDrbgRandom(seed: ByteArray) : Random() {
     private val seedCopy: ByteArray = seed.copyOf()
@@ -103,8 +135,7 @@ class Sha512CounterDrbgRandom(seed: ByteArray) : Random() {
     override fun nextBits(bitCount: Int): Int {
         require(bitCount in 0..32) { "bitCount must be in 0..32" }
         if (bitCount == 0) return 0
-        val value = nextInt()
-        return value ushr (32 - bitCount)
+        return nextInt() ushr (32 - bitCount)
     }
 
     override fun nextInt(): Int {
@@ -118,10 +149,8 @@ class Sha512CounterDrbgRandom(seed: ByteArray) : Random() {
     override fun nextInt(until: Int): Int {
         require(until > 0) { "until must be positive: $until" }
         if ((until and (until - 1)) == 0) {
-            // Power of two: exact without bias
             return ((nextInt().toLong() and 0xFFFFFFFFL) * until ushr 32).toInt()
         }
-        // Rejection sampling to avoid modulo bias
         val uBound = until.toLong()
         val limit = (1L shl 32) - ((1L shl 32) % uBound)
         while (true) {
@@ -133,19 +162,55 @@ class Sha512CounterDrbgRandom(seed: ByteArray) : Random() {
     }
 
     private companion object {
-        val DOMAIN_TAG = "Arcana/DRBG/SHA512/v1".toByteArray(Charsets.UTF_8)
+        val DOMAIN_TAG = "Arcana/PRNG/SHA512-CTR/v1".toByteArray(Charsets.UTF_8)
     }
 }
 
 /**
  * Builds the fixed natural order deck (1..78), all upright, with zero randomness.
+ * Uses a canonical ID table so initial card numbering never depends on Repository
+ * query order.
  */
 object TarotDeckFactory {
-    fun createInitialDeck(cards: List<Card>): List<CardState> =
-        cards.mapIndexed { index, card ->
+
+    val CANONICAL_CARD_IDS: List<String> = listOf(
+        "major_00_fool", "major_01_magician", "major_02_high_priestess", "major_03_empress",
+        "major_04_emperor", "major_05_hierophant", "major_06_lovers", "major_07_chariot",
+        "major_08_strength", "major_09_hermit", "major_10_wheel", "major_11_justice",
+        "major_12_hanged_man", "major_13_death", "major_14_temperance", "major_15_devil",
+        "major_16_tower", "major_17_star", "major_18_moon", "major_19_sun",
+        "major_20_judgement", "major_21_world",
+        "wands_01_ace", "wands_02", "wands_03", "wands_04", "wands_05", "wands_06",
+        "wands_07", "wands_08", "wands_09", "wands_10",
+        "wands_page", "wands_knight", "wands_queen", "wands_king",
+        "cups_01_ace", "cups_02", "cups_03", "cups_04", "cups_05", "cups_06",
+        "cups_07", "cups_08", "cups_09", "cups_10",
+        "cups_page", "cups_knight", "cups_queen", "cups_king",
+        "swords_01_ace", "swords_02", "swords_03", "swords_04", "swords_05", "swords_06",
+        "swords_07", "swords_08", "swords_09", "swords_10",
+        "swords_page", "swords_knight", "swords_queen", "swords_king",
+        "pentacles_01_ace", "pentacles_02", "pentacles_03", "pentacles_04", "pentacles_05", "pentacles_06",
+        "pentacles_07", "pentacles_08", "pentacles_09", "pentacles_10",
+        "pentacles_page", "pentacles_knight", "pentacles_queen", "pentacles_king",
+    )
+
+    private val CANONICAL_INDEX: Map<String, Int> =
+        CANONICAL_CARD_IDS.withIndex().associate { (idx, id) -> id to (idx + 1) }
+
+    fun createInitialDeck(cards: List<Card>): List<CardState> {
+        val byId = cards.associateBy { it.id }
+        val allCanonicalPresent = CANONICAL_CARD_IDS.all { it in byId }
+        val orderedCards: List<Pair<Int, Card>> = if (allCanonicalPresent && cards.size == CANONICAL_CARD_IDS.size) {
+            CANONICAL_CARD_IDS.mapIndexed { idx, key -> (idx + 1) to byId.getValue(key) }
+        } else {
+            // Fallback for custom/test decks whose IDs differ from the canonical 78 set
+            cards.sortedBy { CANONICAL_INDEX[it.id] ?: Int.MAX_VALUE }
+                .mapIndexed { idx, card -> (idx + 1) to card }
+        }
+        return orderedCards.map { (id, card) ->
             CardState(
                 identity = CardIdentity(
-                    id = index + 1,
+                    id = id,
                     arcanaType = if (card.arcana is Arcana.Major) ArcanaType.MAJOR else ArcanaType.MINOR,
                     cardKey = card.id,
                     card = card,
@@ -154,6 +219,76 @@ object TarotDeckFactory {
                 localState = CardLocalState(),
             )
         }
+    }
+}
+
+/**
+ * Bipartite maximum matching helper (Kuhn's augmenting-path algorithm) guaranteeing
+ * that if a valid card-pool assignment exists, it is always found.
+ */
+object CardPoolMatcher {
+    private val STANDARD_COUNTS: Map<CardCategory, Int> = mapOf(
+        CardCategory.MAJOR to 22,
+        CardCategory.WANDS to 14,
+        CardCategory.CUPS to 14,
+        CardCategory.SWORDS to 14,
+        CardCategory.PENTACLES to 14,
+    )
+
+    fun canSatisfyStandardDeck(positions: List<Position>): Boolean {
+        val poolCategories = ArrayList<CardCategory>(78)
+        for ((category, count) in STANDARD_COUNTS) {
+            repeat(count) { poolCategories.add(category) }
+        }
+        val slotAllowed = positions.map { it.allowedCategories.ifEmpty { CardCategory.ALL } }
+        return hasFullMatching(slotAllowed, poolCategories)
+    }
+
+    fun hasFullMatching(
+        slotAllowed: List<Set<CardCategory>>,
+        remainingCategories: List<CardCategory>,
+    ): Boolean {
+        if (slotAllowed.isEmpty()) return true
+        if (slotAllowed.size > remainingCategories.size) return false
+
+        val numSlots = slotAllowed.size
+        val numCards = remainingCategories.size
+        val cardMatch = IntArray(numCards) { -1 }
+
+        // Build adjacency lists restricted to matching categories
+        val adj = Array(numSlots) { s ->
+            val allowed = slotAllowed[s]
+            val matches = IntArray(numCards)
+            var count = 0
+            for (c in 0 until numCards) {
+                if (remainingCategories[c] in allowed) {
+                    matches[count++] = c
+                }
+            }
+            matches.copyOf(count)
+        }
+
+        // Fast fail if any slot has zero candidates
+        if (adj.any { it.isEmpty() }) return false
+
+        fun dfs(slot: Int, visited: BooleanArray): Boolean {
+            for (cardIdx in adj[slot]) {
+                if (visited[cardIdx]) continue
+                visited[cardIdx] = true
+                if (cardMatch[cardIdx] == -1 || dfs(cardMatch[cardIdx], visited)) {
+                    cardMatch[cardIdx] = slot
+                    return true
+                }
+            }
+            return false
+        }
+
+        for (slot in 0 until numSlots) {
+            val visited = BooleanArray(numCards)
+            if (!dfs(slot, visited)) return false
+        }
+        return true
+    }
 }
 
 data class OrientationEvolutionPolicy(
@@ -174,10 +309,14 @@ private data class CardPhysicsState(
 /**
  * Executes the fixed five-stage shuffle pipeline using a single session RNG:
  * 1. Fisher-Yates (+ orientation evolution >= 1 flip)
- * 2. 2D physical water wash (+ turning / guaranteed >= 1 flip)
- * 3. Overhand / Hindu strip shuffle (+ packet flip / guaranteed >= 1 flip)
+ * 2. 2D stochastic dynamics perturbation (+ angle-normalized turning / >= 1 flip)
+ * 3. Overhand / Hindu strip shuffle (+ packet flip / >= 1 flip)
  * 4. Three-way cut (+ orientation evolution >= 1 flip)
  * 5. Final Fisher-Yates (+ orientation evolution >= 1 flip)
+ *
+ * Note: Stage 2 models a lightweight 2D velocity/vortex perturbation with boundary
+ * damping and random-axis linear projection (without card-to-card collision resolution).
+ * Final permutation fairness is guaranteed by Stage 5.
  */
 class SilentFourActsEngine {
 
@@ -186,6 +325,7 @@ class SilentFourActsEngine {
         session: DrawSession,
         positions: List<Position>,
         onlyUpright: Boolean,
+        stageObserver: StageObserver? = null,
     ): DrawResult {
         require(initialDeck.isNotEmpty()) { "Deck cannot be empty" }
         require(positions.size in 1..initialDeck.size) {
@@ -196,19 +336,24 @@ class SilentFourActsEngine {
         val deck = initialDeck.toMutableList()
 
         // Stage 1: First Fisher-Yates
-        stageFisherYates(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = 12))
+        val f1 = stageFisherYates(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = 12))
+        stageObserver?.onStageCompleted(ShuffleStageSnapshot(ShuffleStage.FISHER_YATES_1, f1, deck.toList()))
 
-        // Stage 2: 2D physical water wash
-        stageWaterWash(deck, rng)
+        // Stage 2: 2D stochastic dynamics perturbation
+        val f2 = stageStochastic2DFlow(deck, rng)
+        stageObserver?.onStageCompleted(ShuffleStageSnapshot(ShuffleStage.STOCHASTIC_2D_FLOW, f2, deck.toList()))
 
         // Stage 3: Overhand / Hindu strip shuffle
-        stageOverhandStrip(deck, rng)
+        val f3 = stageOverhandStrip(deck, rng)
+        stageObserver?.onStageCompleted(ShuffleStageSnapshot(ShuffleStage.OVERHAND_STRIP, f3, deck.toList()))
 
         // Stage 4: Three-way cut
-        stageThreeWayCut(deck, rng)
+        val f4 = stageThreeWayCut(deck, rng)
+        stageObserver?.onStageCompleted(ShuffleStageSnapshot(ShuffleStage.THREE_WAY_CUT, f4, deck.toList()))
 
         // Stage 5: Final Fisher-Yates (deck order is frozen right after this)
-        stageFisherYates(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = 12))
+        val f5 = stageFisherYates(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = 12))
+        stageObserver?.onStageCompleted(ShuffleStageSnapshot(ShuffleStage.FISHER_YATES_FINAL, f5, deck.toList()))
 
         val frozenDeck = deck.toList()
         val assignments = drawForPositions(frozenDeck, positions, onlyUpright)
@@ -220,22 +365,52 @@ class SilentFourActsEngine {
     }
 
     /**
-     * For each position in order (1..N), scan the remaining frozen deck from the top
-     * and take the first card matching that position's allowedCategories (no replacement).
+     * Scans from the top of the remaining frozen deck for each position in order (1..N),
+     * selecting the FIRST matching card that still preserves a valid bipartite matching
+     * for all remaining positions (no replacement).
      */
     private fun drawForPositions(
         frozenDeck: List<CardState>,
         positions: List<Position>,
         onlyUpright: Boolean,
     ): List<SpreadSlotAssignment> {
-        val remaining = frozenDeck.toMutableList()
-        return positions.sortedBy { it.index }.map { position ->
-            val allowed = position.allowedCategories.ifEmpty { CardCategory.ALL }
-            val matchIndex = remaining.indexOfFirst { it.identity.card.category in allowed }
-            require(matchIndex >= 0) {
+        val sortedPositions = positions.sortedBy { it.index }
+        val remainingCards = frozenDeck.toMutableList()
+        val remainingCats = frozenDeck.map { it.identity.card.category }.toMutableList()
+        val allAllowed = sortedPositions.map { it.allowedCategories.ifEmpty { CardCategory.ALL } }
+
+        require(CardPoolMatcher.hasFullMatching(allAllowed, remainingCats)) {
+            "No valid card-pool assignment exists for this spread configuration."
+        }
+
+        return sortedPositions.mapIndexed { idx, position ->
+            val allowed = allAllowed[idx]
+            val tailAllowed = allAllowed.subList(idx + 1, allAllowed.size)
+            var chosenIndex = -1
+
+            for (c in remainingCards.indices) {
+                if (remainingCats[c] !in allowed) continue
+                if (tailAllowed.isEmpty()) {
+                    chosenIndex = c
+                    break
+                }
+                val candidateCats = ArrayList<CardCategory>(remainingCats.size - 1)
+                for (k in remainingCats.indices) {
+                    if (k != c) candidateCats.add(remainingCats[k])
+                }
+                if (CardPoolMatcher.hasFullMatching(tailAllowed, candidateCats)) {
+                    chosenIndex = c
+                    break
+                }
+            }
+
+            require(chosenIndex >= 0) {
                 "No remaining card matches draw pool for position ${position.index}"
             }
-            val card = remaining.removeAt(matchIndex)
+
+            val card = remainingCards.removeAt(chosenIndex)
+            remainingCats.removeAt(chosenIndex)
+
             SpreadSlotAssignment(
                 slotIndex = position.index,
                 card = card,
@@ -248,22 +423,22 @@ class SilentFourActsEngine {
         deck: MutableList<CardState>,
         rng: Random,
         policy: OrientationEvolutionPolicy,
-    ) {
+    ): Int {
         for (i in deck.lastIndex downTo 1) {
             val j = rng.nextInt(i + 1)
             val tmp = deck[i]
             deck[i] = deck[j]
             deck[j] = tmp
         }
-        evolveOrientations(deck, rng, policy)
+        return evolveOrientations(deck, rng, policy)
     }
 
-    private fun stageWaterWash(deck: MutableList<CardState>, rng: Random) {
+    private fun stageStochastic2DFlow(deck: MutableList<CardState>, rng: Random): Int {
         val bounds = 100f
         val dt = 0.02f
         val stepsPerRound = 12
-        val twoPi = (2.0 * PI).toFloat()
         val piF = PI.toFloat()
+        val twoPi = 2f * piF
 
         val rounds = 2 + rng.nextInt(4) // 2..5
         val flipProb = 0.15f + rng.nextFloat() * 0.20f // 0.15..0.35
@@ -275,7 +450,7 @@ class SilentFourActsEngine {
                 y = 5f + rng.nextFloat() * (bounds - 10f),
                 vx = -20f + rng.nextFloat() * 40f,
                 vy = -20f + rng.nextFloat() * 40f,
-                angle = rng.nextFloat() * twoPi,
+                angle = normalizeAngle(rng.nextFloat() * twoPi - piF),
                 angularVelocity = -4f + rng.nextFloat() * 8f,
             )
         }.toMutableList()
@@ -314,12 +489,12 @@ class SilentFourActsEngine {
                         p.vy = -p.vy * 0.8f
                     }
 
-                    p.angle += p.angularVelocity * dt
+                    p.angle = normalizeAngle(p.angle + p.angularVelocity * dt)
                 }
             }
 
             for (p in phys) {
-                if (abs(p.angle) > piF && rng.nextFloat() < flipProb) {
+                if (abs(p.angle) > piF * 0.5f && rng.nextFloat() < flipProb) {
                     p.card = flipCard(p.card)
                     p.angle = 0f
                     flips++
@@ -330,6 +505,7 @@ class SilentFourActsEngine {
         if (flips == 0) {
             val pick = rng.nextInt(phys.size)
             phys[pick].card = flipCard(phys[pick].card)
+            flips = 1
         }
 
         val projAngle = rng.nextFloat() * twoPi
@@ -344,9 +520,19 @@ class SilentFourActsEngine {
         for (i in deck.indices) {
             deck[i] = phys[i].card
         }
+        return flips
     }
 
-    private fun stageOverhandStrip(deck: MutableList<CardState>, rng: Random) {
+    private fun normalizeAngle(angleRad: Float): Float {
+        val piF = PI.toFloat()
+        val twoPi = 2f * piF
+        var a = angleRad % twoPi
+        if (a > piF) a -= twoPi
+        if (a < -piF) a += twoPi
+        return a
+    }
+
+    private fun stageOverhandStrip(deck: MutableList<CardState>, rng: Random): Int {
         val n = deck.size
         val rounds = 3 + rng.nextInt(5) // 3..7
         var flips = 0
@@ -379,14 +565,15 @@ class SilentFourActsEngine {
         if (flips == 0) {
             val pick = rng.nextInt(n)
             deck[pick] = flipCard(deck[pick])
+            flips = 1
         }
+        return flips
     }
 
-    private fun stageThreeWayCut(deck: MutableList<CardState>, rng: Random) {
+    private fun stageThreeWayCut(deck: MutableList<CardState>, rng: Random): Int {
         val n = deck.size
         if (n < 3) {
-            evolveOrientations(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = n))
-            return
+            return evolveOrientations(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = n))
         }
         val c1 = 1 + rng.nextInt(n - 2)
         val c2 = (c1 + 1) + rng.nextInt(n - 1 - c1)
@@ -402,14 +589,14 @@ class SilentFourActsEngine {
             deck.addAll(segs[idx])
         }
 
-        evolveOrientations(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = minOf(6, n)))
+        return evolveOrientations(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = minOf(6, n)))
     }
 
     private fun evolveOrientations(
         deck: MutableList<CardState>,
         rng: Random,
         policy: OrientationEvolutionPolicy,
-    ) {
+    ): Int {
         val n = deck.size
         val minF = policy.minFlips.coerceIn(1, n)
         val maxF = policy.maxFlips.coerceIn(minF, n)
@@ -424,6 +611,7 @@ class SilentFourActsEngine {
             val targetIdx = indices[i]
             deck[targetIdx] = flipCard(deck[targetIdx])
         }
+        return flipCount
     }
 
     private fun flipCard(card: CardState): CardState = card.copy(

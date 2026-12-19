@@ -166,6 +166,19 @@ fun CustomSpreadEditorScreen(
             )
         }
 
+        if (state.poolInfeasibleError) {
+            AlertDialog(
+                onDismissRequest = viewModel::dismissPoolError,
+                title = { Text(stringResource(R.string.custom_spread_pool_error_title)) },
+                text = { Text(stringResource(R.string.custom_spread_pool_error_body)) },
+                confirmButton = {
+                    TextButton(onClick = viewModel::dismissPoolError) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                },
+            )
+        }
+
         state.draft?.let { draft ->
             PositionEditorDialog(
                 draft = draft,

@@ -222,6 +222,7 @@ fun ReadingFlowScreen(
                     )
                     ReadingStage.SHUFFLING -> MeditationHoldStage(
                         isComputing = state.isComputingShuffle,
+                        errorMessage = state.error,
                         onHoldCompleted = viewModel::completeMeditationHold,
                     )
                     ReadingStage.READING -> if (!state.isRevealed) {
@@ -366,6 +367,7 @@ private fun QuestionStage(
 @Composable
 private fun MeditationHoldStage(
     isComputing: Boolean,
+    errorMessage: String?,
     onHoldCompleted: (RawHoldCaptureBundle) -> Unit,
 ) {
     val context = LocalContext.current
@@ -437,6 +439,15 @@ private fun MeditationHoldStage(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 12.dp),
         )
+        if (errorMessage != null && !isComputing && !isHolding) {
+            Text(
+                text = stringResource(R.string.spreads_shuffle_failed_retry, errorMessage),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
         if (!isHolding && !isComputing) {
             Text(
                 text = stringResource(R.string.spreads_hold_privacy_note),

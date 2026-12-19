@@ -26,6 +26,7 @@ import com.arcana.service.ai.local.ModelStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -110,7 +111,7 @@ class ReadingFlowViewModel @Inject constructor(
 
     fun startShuffle() {
         if (_state.value.spread == null) return
-        change { it.copy(stage = ReadingStage.SHUFFLING, isRevealed = false, isComputingShuffle = false) }
+        change { it.copy(stage = ReadingStage.SHUFFLING, isRevealed = false, isComputingShuffle = false, error = null) }
     }
 
     fun completeMeditationHold(bundle: RawHoldCaptureBundle) {
@@ -118,23 +119,37 @@ class ReadingFlowViewModel @Inject constructor(
         val spread = current.spread ?: return
         if (current.isComputingShuffle) return
         viewModelScope.launch {
-            _state.update { it.copy(isComputingShuffle = true) }
-            val questionInput = DrawQuestionInput(
-                originalText = current.question,
-                capturedAtNano = SystemClock.elapsedRealtimeNanos(),
-            )
-            val seedInput = DrawSeedInput(question = questionInput, holdCapture = bundle)
-            val drawn = withContext(Dispatchers.Default) {
-                val session = DrawSeedBuilder.buildSession(seedInput)
-                drawSpread(spread, allowReversed = current.allowReversed, session = session)
-            }
-            change {
-                it.copy(
-                    drawn = drawn,
-                    stage = ReadingStage.READING,
-                    isRevealed = false,
-                    isComputingShuffle = false,
+            _state.update { it.copy(isComputingShuffle = true, error = null) }
+            try {
+                val questionInput = DrawQuestionInput(
+                    originalText = current.question,
+                    capturedAtNano = SystemClock.elapsedRealtimeNanos(),
                 )
+                val seedInput = DrawSeedInput(question = questionInput, holdCapture = bundle)
+                val drawn = withContext(Dispatchers.Default) {
+                    val session = DrawSeedBuilder.buildSession(seedInput)
+                    drawSpread(spread, allowReversed = current.allowReversed, session = session)
+                }
+                change {
+                    it.copy(
+                        drawn = drawn,
+                        stage = ReadingStage.READING,
+                        isRevealed = false,
+                        error = null,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        stage = ReadingStage.SHUFFLING,
+                        isRevealed = false,
+                        error = e.message ?: context.getString(R.string.spreads_shuffle_failed),
+                    )
+                }
+            } finally {
+                _state.update { it.copy(isComputingShuffle = false) }
             }
         }
     }

@@ -117,4 +117,8 @@
     <string name="spreads_hold_privacy_note">Touch and sensor data captured during this hold are used only on-device to derive this draw seed, and are not uploaded or saved.</string>
     <string name="spreads_ready_to_reveal">%1$d cards are ready to turn over.</string>
     <string name="spreads_reveal_cards">Reveal</string>
+    <string name="spreads_shuffle_failed">Shuffle failed. Please try again.</string>
+    <string name="spreads_shuffle_failed_retry">Shuffle failed: %1$s. Hold again to retry.</string>
+    <string name="custom_spread_pool_error_title">Card pool cannot be satisfied</string>
+    <string name="custom_spread_pool_error_body">Too many positions require the same limited card category for a 78-card deck. Please widen the card pool for one or more positions.</string>
 </resources>

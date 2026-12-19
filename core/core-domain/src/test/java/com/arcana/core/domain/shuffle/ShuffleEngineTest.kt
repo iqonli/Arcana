@@ -12,17 +12,41 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class ShuffleEngineTest {
 
-    private fun build78Cards(): List<Card> {
+    private class RecordingRandom(private val delegate: Random) : Random() {
+        var calls: Int = 0
+            private set
+
+        override fun nextBits(bitCount: Int): Int {
+            calls++
+            return delegate.nextBits(bitCount)
+        }
+
+        override fun nextInt(): Int {
+            calls++
+            return delegate.nextInt()
+        }
+
+        override fun nextInt(until: Int): Int {
+            calls++
+            return delegate.nextInt(until)
+        }
+    }
+
+    private fun buildCanonical78Cards(): List<Card> {
         val list = mutableListOf<Card>()
         for (n in 0..21) {
-            list.add(dummyCard("major_$n", Arcana.Major(n)))
+            val id = TarotDeckFactory.CANONICAL_CARD_IDS[n]
+            list.add(dummyCard(id, Arcana.Major(n)))
         }
+        var idx = 22
         for (suit in Suit.entries) {
             for (rank in Rank.entries) {
-                list.add(dummyCard("${suit.name}_${rank.name}", Arcana.Minor(suit, rank)))
+                val id = TarotDeckFactory.CANONICAL_CARD_IDS[idx++]
+                list.add(dummyCard(id, Arcana.Minor(suit, rank)))
             }
         }
         return list
@@ -44,49 +68,113 @@ class ShuffleEngineTest {
     )
 
     @Test
-    fun initialDeckIsNaturalOrderAndAllUpright() {
-        val deck = TarotDeckFactory.createInitialDeck(build78Cards())
+    fun initialDeckUsesFixedCanonicalIdentityRegardlessOfInputOrder() {
+        val shuffledInput = buildCanonical78Cards().reversed()
+        val deck = TarotDeckFactory.createInitialDeck(shuffledInput)
         assertEquals(78, deck.size)
         assertEquals((1..78).toList(), deck.map { it.identity.id })
+        assertEquals(TarotDeckFactory.CANONICAL_CARD_IDS, deck.map { it.identity.cardKey })
         assertTrue(deck.all { !it.isReversed })
     }
 
     @Test
-    fun fullPipelinePreservesAllCardsAndRespectsOnlyUprightWithoutChangingRng() {
-        val initial = TarotDeckFactory.createInitialDeck(build78Cards())
-        val positions = (1..5).map { idx ->
-            Position(idx, "P$idx", "", PositionCoords(0.5f, 0.5f))
-        }
-        val seed = ByteArray(64) { i -> (i * 7 + 3).toByte() }
-        val engine = SilentFourActsEngine()
+    fun allFiveStagesRunInOrderShareSingleRngAndFlipAtLeastOneCardEach() {
+        val initial = TarotDeckFactory.createInitialDeck(buildCanonical78Cards())
+        val positions = (1..3).map { Position(it, "P$it", "", PositionCoords(0.5f, 0.5f)) }
+        val seed = ByteArray(64) { i -> (i * 5 + 1).toByte() }
+        val recordingRng = RecordingRandom(Sha512CounterDrbgRandom(seed))
+        val session = DrawSession.forTesting(seed, recordingRng)
 
-        val rNormal = engine.shuffleAndAssign(initial, DrawSession(seed), positions, onlyUpright = false)
-        val rUpright = engine.shuffleAndAssign(initial, DrawSession(seed), positions, onlyUpright = true)
+        val events = mutableListOf<ShuffleStageSnapshot>()
+        val callsPerStage = mutableListOf<Int>()
+        var lastCalls = 0
 
-        assertEquals(78, rNormal.finalDeck.size)
-        assertEquals((1..78).toSet(), rNormal.finalDeck.map { it.identity.id }.toSet())
-        assertEquals(
-            rNormal.finalDeck.map { it.identity.id to it.isReversed },
-            rUpright.finalDeck.map { it.identity.id to it.isReversed },
+        val result = SilentFourActsEngine().shuffleAndAssign(
+            initialDeck = initial,
+            session = session,
+            positions = positions,
+            onlyUpright = false,
+            stageObserver = { snap ->
+                events.add(snap)
+                callsPerStage.add(recordingRng.calls - lastCalls)
+                lastCalls = recordingRng.calls
+            },
         )
-        assertTrue(rUpright.assignments.all { !it.effectiveReversed })
-        assertTrue(rNormal.finalDeck.any { it.localState.orientationRevision >= 1 })
+
+        assertEquals(
+            listOf(
+                ShuffleStage.FISHER_YATES_1,
+                ShuffleStage.STOCHASTIC_2D_FLOW,
+                ShuffleStage.OVERHAND_STRIP,
+                ShuffleStage.THREE_WAY_CUT,
+                ShuffleStage.FISHER_YATES_FINAL,
+            ),
+            events.map { it.stage },
+        )
+        assertTrue("Every stage must consume RNG", callsPerStage.all { it > 0 })
+        assertTrue("Every stage must flip at least 1 card", events.all { it.flipsCount >= 1 })
+        assertEquals(78, result.finalDeck.size)
+        assertEquals((1..78).toSet(), result.finalDeck.map { it.identity.id }.toSet())
     }
 
     @Test
-    fun perSlotDrawPoolScansTopDownWithoutReplacement() {
-        val initial = TarotDeckFactory.createInitialDeck(build78Cards())
-        val positions = listOf(
-            Position(1, "Wands", "", PositionCoords(0.2f, 0.5f), setOf(CardCategory.WANDS)),
-            Position(2, "Pentacles", "", PositionCoords(0.5f, 0.5f), setOf(CardCategory.PENTACLES)),
-            Position(3, "Any", "", PositionCoords(0.8f, 0.5f), CardCategory.ALL),
-        )
-        val seed = ByteArray(64) { i -> (i * 13 + 11).toByte() }
-        val result = SilentFourActsEngine().shuffleAndAssign(initial, DrawSession(seed), positions, onlyUpright = false)
+    fun onlyUprightDoesNotMutateUnderlyingCardStateOrRngConsumption() {
+        val initial = TarotDeckFactory.createInitialDeck(buildCanonical78Cards())
+        val positions = (1..5).map { Position(it, "P$it", "", PositionCoords(0.5f, 0.5f)) }
+        val seed = ByteArray(64) { i -> (i * 7 + 3).toByte() }
 
-        assertEquals(CardCategory.WANDS, result.assignments[0].card.identity.card.category)
-        assertEquals(CardCategory.PENTACLES, result.assignments[1].card.identity.card.category)
-        assertEquals(3, result.assignments.map { it.card.identity.id }.toSet().size)
-        assertFalse(result.assignments[0].card.identity.id == result.assignments[2].card.identity.id)
+        val rngA = RecordingRandom(Sha512CounterDrbgRandom(seed))
+        val rngB = RecordingRandom(Sha512CounterDrbgRandom(seed))
+        val engine = SilentFourActsEngine()
+
+        val rNormal = engine.shuffleAndAssign(initial, DrawSession.forTesting(seed, rngA), positions, onlyUpright = false)
+        val rUpright = engine.shuffleAndAssign(initial, DrawSession.forTesting(seed, rngB), positions, onlyUpright = true)
+
+        assertEquals(rngA.calls, rngB.calls)
+        assertEquals(rNormal.finalDeck, rUpright.finalDeck)
+        assertEquals(
+            rNormal.assignments.map { it.card },
+            rUpright.assignments.map { it.card },
+        )
+        assertTrue(rUpright.assignments.all { !it.effectiveReversed })
+    }
+
+    @Test
+    fun bipartiteMatchingSucceedsWhenGreedyWouldFail() {
+        val initial = TarotDeckFactory.createInitialDeck(buildCanonical78Cards())
+        // Slot 1 allows ALL; slots 2..23 require all 22 Major Arcana cards!
+        val positions = buildList {
+            add(Position(1, "Any", "", PositionCoords(0.1f, 0.1f), CardCategory.ALL))
+            for (i in 2..23) {
+                add(Position(i, "Major $i", "", PositionCoords(0.5f, 0.5f), setOf(CardCategory.MAJOR)))
+            }
+        }
+        assertTrue(CardPoolMatcher.canSatisfyStandardDeck(positions))
+
+        val seed = ByteArray(64) { i -> (i * 17 + 9).toByte() }
+        val result = SilentFourActsEngine().shuffleAndAssign(initial, DrawSession(seed), positions, onlyUpright = false)
+        assertEquals(23, result.assignments.size)
+        assertTrue(result.assignments.drop(1).all { it.card.identity.card.category == CardCategory.MAJOR })
+        assertTrue(result.assignments.first().card.identity.card.category != CardCategory.MAJOR)
+        assertEquals(23, result.assignments.map { it.card.identity.id }.toSet().size)
+    }
+
+    @Test
+    fun bipartiteMatchingRejectsInfeasibleSpread() {
+        val positions = (1..23).map { i ->
+            Position(i, "Major $i", "", PositionCoords(0.5f, 0.5f), setOf(CardCategory.MAJOR))
+        }
+        assertFalse(CardPoolMatcher.canSatisfyStandardDeck(positions))
+    }
+
+    @Test
+    fun drawSessionDefensivelyCopiesSeed() {
+        val original = ByteArray(64) { it.toByte() }
+        val session = DrawSession(original)
+        original[0] = 0x7F
+        val exposed = session.seed
+        exposed[1] = 0x7F
+        assertEquals(0.toByte(), session.seed[0])
+        assertEquals(1.toByte(), session.seed[1])
     }
 }
