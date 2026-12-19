@@ -34,7 +34,7 @@
     <string name="settings_section_about">About</string>
     <string name="settings_whats_new_title">What\'s new</string>
     <string name="settings_whats_new_hint">The latest changes in this version.</string>
-    <string name="settings_about_body">Arcana %1$s. Free software under the GPL 3.0. The card meanings are written for this app; the Rider-Waite-Smith art is in the public domain. Models run with llama.cpp (MIT)%2$s</string>
+    <string name="settings_about_body">Arcana %1$s. Free software under the GPL 3.0. The card meanings are written for this app; the Rider-Waite-Smith art is in the public domain. Models run with llama.cpp (MIT)%2$s Modified by IQ Online Studio.</string>
     <string name="settings_about_engine_suffix">, in its %1$s build for this phone\'s processor.</string>
     <string name="settings_remove_model_title">Remove %1$s?</string>
     <string name="settings_remove_model_body">This frees %1$s. Getting it back means downloading it again.</string>
