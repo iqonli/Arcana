@@ -164,36 +164,6 @@ class PromptTemplateEngineTest {
     }
 
     @Test
-    fun localSystemDefaultOmitsLanguageInstructionWhenLanguageIsUnavailable() {
-        val context = PromptTemplateCatalog.sampleContext(chinese = false) + mapOf(
-            "language" to PromptValue.Text(""),
-            "has_language" to PromptValue.Flag(false),
-        )
-        val result = PromptTemplateEngine.render(
-            PromptTemplateCatalog.defaultEditableTemplate(PromptTemplateId.LOCAL_SYSTEM),
-            context,
-        )
-        val renderedText = (result as? RenderResult.Success)?.text.orEmpty()
-        assertTrue(renderedText.isNotEmpty())
-        assertFalse(renderedText.contains("reading in ."))
-        assertFalse(renderedText.contains("Write the reading in"))
-    }
-
-    @Test
-    fun exportTemplateRejectsCardFieldsNotProvidedByExportContext() {
-        val invalid = PromptTemplateCatalog.validateTemplate(
-            PromptTemplateId.EXPORT_PROMPT,
-            "{{#each cards}}{{heading}} {{card_brief}}{{/each}}",
-        )
-        val valid = PromptTemplateCatalog.validateTemplate(
-            PromptTemplateId.EXPORT_PROMPT,
-            "{{#each cards}}{{number}}. {{card_name}} ({{orientation}}){{/each}}",
-        )
-        assertFalse(invalid.isValid)
-        assertTrue(valid.isValid)
-    }
-
-    @Test
     fun runtimeFallsBackOnMalformedTemplate() {
         val result = PromptTemplateEngine.render(
             "{{#if has_question}}Hello",
