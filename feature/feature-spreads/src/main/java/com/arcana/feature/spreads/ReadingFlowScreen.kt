@@ -204,7 +204,8 @@ fun ReadingFlowScreen(
             state.spreadNotFound -> Centered(padding, stringResource(R.string.spreads_spread_gone))
             spread == null -> Centered(padding, "")
             else -> AnimatedContent(
-                targetState = state.stage,
+                targetState = state,
+                contentKey = { it.stage },
                 label = "reading-stage",
                 modifier = Modifier.padding(padding).fillMaxSize(),
                 transitionSpec = {
@@ -212,26 +213,26 @@ fun ReadingFlowScreen(
                         scaleIn(initialScale = 0.92f, animationSpec = tween(110, delayMillis = 45)))
                         .togetherWith(fadeOut(animationSpec = tween(45)))
                 },
-            ) { stage ->
-                when (stage) {
+            ) { contentState ->
+                when (contentState.stage) {
                     ReadingStage.QUESTION -> QuestionStage(
-                        state = state,
+                        state = contentState,
                         onQuestionChange = viewModel::onQuestionChanged,
                         onToggleReversed = viewModel::onToggleReversed,
                         onToneChange = viewModel::onToneChanged,
                         onContinue = viewModel::startShuffle,
                     )
                     ReadingStage.SHUFFLING -> MeditationHoldStage(
-                        phase = state.meditationPhase,
-                        errorMessage = state.error,
+                        phase = contentState.meditationPhase,
+                        errorMessage = contentState.error,
                         onHoldStarted = viewModel::onMeditationHoldStarted,
                         onHoldCancelled = viewModel::onMeditationHoldCancelled,
                         onHoldCompleted = viewModel::completeMeditationHold,
                     )
-                    ReadingStage.READING -> if (!state.isRevealed) {
+                    ReadingStage.READING -> if (!contentState.isRevealed) {
                         UnrevealedDeckStage()
                     } else ReadingPage(
-                        state = state,
+                        state = contentState,
                         downloads = viewModel.installable.mapNotNull { spec -> modelStates[spec.id]?.let { spec to it } },
                         onCardClick = onCardClick,
                         onRetry = viewModel::requestInterpretation,
