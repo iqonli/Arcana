@@ -5,8 +5,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -197,26 +203,45 @@ fun ReadingFlowScreen(
         when {
             state.spreadNotFound -> Centered(padding, stringResource(R.string.spreads_spread_gone))
             spread == null -> Centered(padding, "")
-            else -> Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-                when (state.stage) {
-                    ReadingStage.QUESTION -> QuestionStage(
-                        state = state,
+            else -> AnimatedContent(
+                targetState = state,
+                contentKey = { target ->
+                    when {
+                        target.stage == ReadingStage.QUESTION -> "question"
+                        target.stage == ReadingStage.SHUFFLING ||
+                            (target.stage == ReadingStage.READING && !target.isRevealed) -> "shuffle-waiting"
+                        else -> "reading"
+                    }
+                },
+                label = "reading-stage",
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(110, delayMillis = 45)) +
+                        scaleIn(initialScale = 0.92f, animationSpec = tween(110, delayMillis = 45)))
+                        .togetherWith(fadeOut(animationSpec = tween(45)))
+                },
+            ) { contentState ->
+                when {
+                    contentState.stage == ReadingStage.QUESTION -> QuestionStage(
+                        state = contentState,
                         onQuestionChange = viewModel::onQuestionChanged,
                         onToggleReversed = viewModel::onToggleReversed,
                         onToneChange = viewModel::onToneChanged,
                         onContinue = viewModel::startShuffle,
                     )
-                    ReadingStage.SHUFFLING -> MeditationHoldStage(
-                        phase = state.meditationPhase,
-                        errorMessage = state.error,
+                    contentState.stage == ReadingStage.SHUFFLING ||
+                        (contentState.stage == ReadingStage.READING && !contentState.isRevealed) -> MeditationHoldStage(
+                        phase = if (contentState.stage == ReadingStage.READING) {
+                            MeditationPhase.SETTLING
+                        } else contentState.meditationPhase,
+                        errorMessage = contentState.error,
+                        interactive = contentState.stage == ReadingStage.SHUFFLING,
                         onHoldStarted = viewModel::onMeditationHoldStarted,
                         onHoldCancelled = viewModel::onMeditationHoldCancelled,
                         onHoldCompleted = viewModel::completeMeditationHold,
                     )
-                    ReadingStage.READING -> if (!state.isRevealed) {
-                        UnrevealedDeckStage()
-                    } else ReadingPage(
-                        state = state,
+                    else -> ReadingPage(
+                        state = contentState,
                         downloads = viewModel.installable.mapNotNull { spec -> modelStates[spec.id]?.let { spec to it } },
                         onCardClick = onCardClick,
                         onRetry = viewModel::requestInterpretation,
@@ -356,6 +381,7 @@ private fun QuestionStage(
 private fun MeditationHoldStage(
     phase: MeditationPhase,
     errorMessage: String?,
+    interactive: Boolean,
     onHoldStarted: () -> Unit,
     onHoldCancelled: () -> Unit,
     onHoldCompleted: (RawHoldCaptureBundle) -> Unit,
@@ -385,7 +411,7 @@ private fun MeditationHoldStage(
                 .fillMaxWidth()
                 .onSizeChanged { areaSize = it }
                 .pointerInteropFilter { event ->
-                    if (showComputing || showDataDialog) return@pointerInteropFilter true
+                    if (!interactive || showComputing || showDataDialog) return@pointerInteropFilter true
                     val w = areaSize.width.toFloat().coerceAtLeast(1f)
                     val h = areaSize.height.toFloat().coerceAtLeast(1f)
                     when (event.actionMasked) {
@@ -478,7 +504,7 @@ private fun MeditationHoldStage(
             }
         }
 
-        if (phase == MeditationPhase.READY) {
+        if (interactive && phase == MeditationPhase.READY) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -511,31 +537,6 @@ private fun MeditationHoldStage(
                     Text(stringResource(R.string.spreads_hold_data_dialog_confirm))
                 }
             },
-        )
-    }
-}
-
-@Composable
-private fun UnrevealedDeckStage() {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        ShuffleAnimation()
-        Text(
-            text = stringResource(R.string.spreads_hold_settling_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 24.dp),
-        )
-        Text(
-            text = stringResource(R.string.spreads_hold_settling_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
