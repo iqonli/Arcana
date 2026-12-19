@@ -69,6 +69,7 @@ data class ReadingScript(
             language: String? = null,
             summaryHeading: String = "## Summary",
             templates: PromptTemplates = PromptTemplates(),
+            chinese: Boolean = language != null,
         ): ReadingScript {
             val drawn = request.drawnCards.sortedBy { it.positionIndex }
             val question = question(request)
@@ -109,7 +110,7 @@ data class ReadingScript(
                 }
                 // Only Turn.prompt may be replaced by user templates; grammar, maxTokens, heading, and recap stay immutable.
                 turns += Turn(
-                    heading = heading(card, position, numbered = !single, chinese = language != null),
+                    heading = heading(card, position, numbered = !single, chinese = chinese),
                     prompt = customCardPrompt ?: defaultPrompt,
                     grammar = sentences(length, subject(position), chinese = language != null),
                     maxTokens = CARD_TOKENS,
@@ -177,7 +178,7 @@ data class ReadingScript(
                 if (rendered is RenderResult.Success) return rendered.text
             }
             return voice(tone) + " Write no lists and no headings." +
-                (if (language != null) " Write the reading in $language." else "")
+                (if (!language.isNullOrBlank()) " Write the reading in $language." else "")
         }
 
         /** The heading for one card: position first, since that is how a spread is read. */
