@@ -222,8 +222,10 @@ fun ReadingFlowScreen(
                         onContinue = viewModel::startShuffle,
                     )
                     ReadingStage.SHUFFLING -> MeditationHoldStage(
-                        isComputing = state.isComputingShuffle || stage != state.stage,
+                        phase = state.meditationPhase,
                         errorMessage = state.error,
+                        onHoldStarted = viewModel::onMeditationHoldStarted,
+                        onHoldCancelled = viewModel::onMeditationHoldCancelled,
                         onHoldCompleted = viewModel::completeMeditationHold,
                     )
                     ReadingStage.READING -> if (!state.isRevealed) {
@@ -365,37 +367,28 @@ private fun QuestionStage(
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun MeditationHoldStage(
-    isComputing: Boolean,
+    phase: MeditationPhase,
     errorMessage: String?,
+    onHoldStarted: () -> Unit,
+    onHoldCancelled: () -> Unit,
     onHoldCompleted: (RawHoldCaptureBundle) -> Unit,
 ) {
     val context = LocalContext.current
     val collector = remember { MeditationSeedCollector(context) }
-    var isHolding by remember { mutableStateOf(false) }
-    var hasStartedHold by remember { mutableStateOf(false) }
-    var isCompletingHold by remember { mutableStateOf(false) }
     var showDataDialog by remember { mutableStateOf(false) }
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
 
-    // Take over the settling UI synchronously on release, before the ViewModel coroutine starts.
-    // Once the user has started the gesture, never fall back to the ready prompt
-    // between release and the ViewModel's terminal state transition.
-    val showComputing = isComputing || isCompletingHold || (hasStartedHold && !isHolding)
-
-    LaunchedEffect(isComputing, errorMessage) {
-        if (isComputing) {
-            isCompletingHold = false
-        }
-        if (errorMessage != null) {
-            isCompletingHold = false
-            hasStartedHold = false
-        }
-    }
+    val isHolding = phase == MeditationPhase.HOLDING
+    val showComputing = phase == MeditationPhase.SETTLING
 
     DisposableEffect(collector) {
-        onDispose { collector.cancelHold() }
+        onDispose {
+            collector.cancelHold()
+            onHoldCancelled()
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -411,33 +404,30 @@ private fun MeditationHoldStage(
                     val h = areaSize.height.toFloat().coerceAtLeast(1f)
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
-                            hasStartedHold = true
-                            isHolding = true
-                            collector.startHold(event, w, h)
+                            if (phase == MeditationPhase.READY) {
+                                onHoldStarted()
+                                collector.startHold(event, w, h)
+                            }
                             true
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            collector.recordMove(event, w, h)
+                            if (isHolding) collector.recordMove(event, w, h)
                             true
                         }
                         MotionEvent.ACTION_UP -> {
-                            val bundle = collector.finishHold(event, w, h)
-                            isHolding = false
-                            if (bundle != null) {
-                                // Update local Compose state before notifying the ViewModel.
-                                isCompletingHold = true
-                                onHoldCompleted(bundle)
-                            } else {
-                                isCompletingHold = false
-                                hasStartedHold = false
+                            if (isHolding) {
+                                val bundle = collector.finishHold(event, w, h)
+                                if (bundle != null) {
+                                    onHoldCompleted(bundle)
+                                } else {
+                                    onHoldCancelled()
+                                }
                             }
                             true
                         }
                         MotionEvent.ACTION_CANCEL -> {
-                            isHolding = false
-                            isCompletingHold = false
-                            hasStartedHold = false
                             collector.cancelHold()
+                            onHoldCancelled()
                             true
                         }
                         else -> isHolding
@@ -447,8 +437,8 @@ private fun MeditationHoldStage(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            when {
-                showComputing -> {
+            when (phase) {
+                MeditationPhase.SETTLING -> {
                     ShuffleAnimation()
                     Text(
                         text = stringResource(R.string.spreads_hold_settling_title),
@@ -465,14 +455,14 @@ private fun MeditationHoldStage(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                isHolding -> {
+                MeditationPhase.HOLDING -> {
                     Text(
                         text = stringResource(R.string.spreads_hold_active_prompt),
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
                     )
                 }
-                else -> {
+                MeditationPhase.READY -> {
                     Text(
                         text = stringResource(R.string.spreads_hold_ready_title),
                         style = MaterialTheme.typography.titleMedium,
@@ -499,7 +489,7 @@ private fun MeditationHoldStage(
             }
         }
 
-        if (!isHolding && !showComputing) {
+        if (phase == MeditationPhase.READY) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
