@@ -69,7 +69,7 @@ data class ReadingScript(
             language: String? = null,
             summaryHeading: String = "## Summary",
             templates: PromptTemplates = PromptTemplates(),
-            chinese: Boolean = language != null,
+            chinese: Boolean = language == "Simplified Chinese" || language == "Traditional Chinese",
         ): ReadingScript {
             val drawn = request.drawnCards.sortedBy { it.positionIndex }
             val question = question(request)
