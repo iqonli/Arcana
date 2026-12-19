@@ -409,6 +409,7 @@ Heading to use: {{heading}}
             PromptVariableSpec("{{tone}}", "风格名称", "Tone"),
             PromptVariableSpec("{{tone_hint}}", "风格指导", "Tone hint"),
             PromptVariableSpec("{{language}}", "语言", "Language"),
+            PromptVariableSpec("{{#if has_language}}...{{/if}}", "语言存在时", "If language is set"),
         )
         PromptTemplateId.LOCAL_CARD -> listOf(
             PromptVariableSpec("{{number}}", "序号", "Number"),
