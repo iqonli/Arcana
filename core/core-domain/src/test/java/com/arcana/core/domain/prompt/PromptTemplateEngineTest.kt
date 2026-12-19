@@ -135,6 +135,35 @@ class PromptTemplateEngineTest {
     }
 
     @Test
+    fun localSystemDefaultOmitsLanguageInstructionWhenLanguageIsMissing() {
+        val template = PromptTemplateCatalog.defaultEditableTemplate(PromptTemplateId.LOCAL_SYSTEM)
+        val result = PromptTemplateEngine.render(
+            template,
+            mapOf(
+                "tone_hint" to PromptValue.Text("Use a grounded tone."),
+                "language" to PromptValue.Text(""),
+                "has_language" to PromptValue.Flag(false),
+            ),
+        )
+        assertEquals(RenderResult.Success("Use a grounded tone. Write no lists and no headings."), result)
+    }
+
+    @Test
+    fun exportTemplateRejectsCardFieldsNotProvidedByExportContext() {
+        val invalid = PromptTemplateCatalog.validateTemplate(
+            PromptTemplateId.EXPORT_PROMPT,
+            "{{#each cards}}{{heading}} {{card_brief}}{{/each}}",
+        )
+        assertFalse(invalid.isValid)
+
+        val valid = PromptTemplateCatalog.validateTemplate(
+            PromptTemplateId.EXPORT_PROMPT,
+            "{{#each cards}}{{number}}. {{card_name}} ({{orientation}}){{/each}}",
+        )
+        assertTrue(valid.isValid)
+    }
+
+    @Test
     fun runtimeFallsBackOnMalformedTemplate() {
         val result = PromptTemplateEngine.render(
             "{{#if has_question}}Hello",
