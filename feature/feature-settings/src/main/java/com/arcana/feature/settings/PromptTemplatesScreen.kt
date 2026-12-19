@@ -197,7 +197,7 @@ private fun TemplateEditorCard(
     savedValue: String,
     chinese: Boolean,
     onSave: (String) -> Unit,
-+    onPreview: (String) -> Unit,
+    onPreview: (String) -> Unit,
 ) {
     var field by remember(id, savedValue) {
         mutableStateOf(TextFieldValue(savedValue, TextRange(savedValue.length)))
