@@ -16,7 +16,7 @@ import com.arcana.core.database.entity.ReadingEntity
         CustomSpreadEntity::class,
         CustomSpreadPositionEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class ArcanaDatabase : RoomDatabase() {

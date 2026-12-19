@@ -25,8 +25,10 @@ import com.arcana.service.ai.local.ModelSpec
 import com.arcana.service.ai.local.ModelStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import android.os.SystemClock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +49,8 @@ data class ReadingFlowUiState(
     val allowReversed: Boolean = true,
     val tone: InterpretationTone = InterpretationTone.GROUNDED,
     val drawn: List<DrawnCard> = emptyList(),
+    val isRevealed: Boolean = false,
+    val isComputingShuffle: Boolean = false,
     val interpretation: String = "",
     val isInterpreting: Boolean = false,
     /** How many times a reading has been asked for here. The page moves to the text each time. */
@@ -105,13 +109,39 @@ class ReadingFlowViewModel @Inject constructor(
     fun onToneChanged(tone: InterpretationTone) = change { it.copy(tone = tone) }
 
     fun startShuffle() {
-        val spread = _state.value.spread ?: return
+        if (_state.value.spread == null) return
+        change { it.copy(stage = ReadingStage.SHUFFLING, isRevealed = false, isComputingShuffle = false) }
+    }
+
+    fun completeMeditationHold(bundle: RawHoldCaptureBundle) {
+        val current = _state.value
+        val spread = current.spread ?: return
+        if (current.isComputingShuffle) return
         viewModelScope.launch {
-            _state.update { it.copy(stage = ReadingStage.SHUFFLING) }
-            delay(SHUFFLE_DURATION_MS)
-            val drawn = drawSpread(spread, allowReversed = _state.value.allowReversed)
-            change { it.copy(drawn = drawn, stage = ReadingStage.READING) }
+            _state.update { it.copy(isComputingShuffle = true) }
+            val questionInput = DrawQuestionInput(
+                originalText = current.question,
+                capturedAtNano = SystemClock.elapsedRealtimeNanos(),
+            )
+            val seedInput = DrawSeedInput(question = questionInput, holdCapture = bundle)
+            val drawn = withContext(Dispatchers.Default) {
+                val session = DrawSeedBuilder.buildSession(seedInput)
+                drawSpread(spread, allowReversed = current.allowReversed, session = session)
+            }
+            change {
+                it.copy(
+                    drawn = drawn,
+                    stage = ReadingStage.READING,
+                    isRevealed = false,
+                    isComputingShuffle = false,
+                )
+            }
         }
+    }
+
+    fun revealCards() {
+        if (_state.value.drawn.isEmpty()) return
+        change { it.copy(isRevealed = true) }
     }
 
     /**
@@ -234,6 +264,7 @@ class ReadingFlowViewModel @Inject constructor(
         // While the model is still writing, the half-written text is not worth restoring.
         saved[KEY_TEXT] = if (s.isInterpreting) "" else s.interpretation
         saved[KEY_SAVED_ID] = s.savedReadingId
+        saved[KEY_REVEALED] = s.isRevealed
     }
 
     private suspend fun restore(base: ReadingFlowUiState): ReadingFlowUiState {
@@ -255,12 +286,13 @@ class ReadingFlowViewModel @Inject constructor(
             drawn = drawn,
             interpretation = saved[KEY_TEXT] ?: "",
             savedReadingId = saved[KEY_SAVED_ID],
+            isRevealed = saved[KEY_REVEALED] ?: drawn.isNotEmpty(),
         )
     }
 
     private companion object {
-        const val SHUFFLE_DURATION_MS = 2_000L
         const val KEY_STAGE = "stage"
+        const val KEY_REVEALED = "revealed"
         const val KEY_QUESTION = "question"
         const val KEY_REVERSED = "reversed"
         const val KEY_TONE = "tone"

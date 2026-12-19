@@ -61,7 +61,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import android.view.MotionEvent
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -154,6 +163,21 @@ fun ReadingFlowScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (state.stage == ReadingStage.READING && spread != null) {
+              if (!state.isRevealed) {
+                Surface(
+                    tonalElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        Button(
+                            onClick = viewModel::revealCards,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.spreads_reveal_cards))
+                        }
+                    }
+                }
+              } else
                 ReadingActions(
                     state = state,
                     onSave = viewModel::saveCurrentReading,
@@ -196,8 +220,13 @@ fun ReadingFlowScreen(
                         onToneChange = viewModel::onToneChanged,
                         onContinue = viewModel::startShuffle,
                     )
-                    ReadingStage.SHUFFLING -> ShufflingStage()
-                    ReadingStage.READING -> ReadingPage(
+                    ReadingStage.SHUFFLING -> MeditationHoldStage(
+                        isComputing = state.isComputingShuffle,
+                        onHoldCompleted = viewModel::completeMeditationHold,
+                    )
+                    ReadingStage.READING -> if (!state.isRevealed) {
+                        UnrevealedDeckStage(cardCount = state.drawn.size)
+                    } else ReadingPage(
                         state = state,
                         downloads = viewModel.installable.mapNotNull { spec -> modelStates[spec.id]?.let { spec to it } },
                         onCardClick = onCardClick,
@@ -333,8 +362,95 @@ private fun QuestionStage(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ShufflingStage() {
+private fun MeditationHoldStage(
+    isComputing: Boolean,
+    onHoldCompleted: (RawHoldCaptureBundle) -> Unit,
+) {
+    val context = LocalContext.current
+    val collector = remember { MeditationSeedCollector(context) }
+    var isHolding by remember { mutableStateOf(false) }
+    var areaSize by remember { mutableStateOf(IntSize.Zero) }
+
+    DisposableEffect(collector) {
+        onDispose { collector.cancelHold() }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { areaSize = it }
+            .pointerInteropFilter { event ->
+                if (isComputing) return@pointerInteropFilter true
+                val w = areaSize.width.toFloat().coerceAtLeast(1f)
+                val h = areaSize.height.toFloat().coerceAtLeast(1f)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        isHolding = true
+                        collector.startHold(event, w, h)
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        collector.recordMove(event, w, h)
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        isHolding = false
+                        val bundle = collector.finishHold(event, w, h)
+                        if (bundle != null) {
+                            onHoldCompleted(bundle)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        isHolding = false
+                        collector.cancelHold()
+                        true
+                    }
+                    else -> isHolding
+                }
+            }
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        ShuffleAnimation()
+        Text(
+            text = when {
+                isComputing -> stringResource(R.string.spreads_hold_settling_title)
+                isHolding -> stringResource(R.string.spreads_hold_active_prompt)
+                else -> stringResource(R.string.spreads_hold_ready_title)
+            },
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 24.dp),
+        )
+        Text(
+            text = when {
+                isComputing -> stringResource(R.string.spreads_hold_settling_body)
+                isHolding -> stringResource(R.string.spreads_hold_privacy_note)
+                else -> stringResource(R.string.spreads_hold_ready_body)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        if (!isHolding && !isComputing) {
+            Text(
+                text = stringResource(R.string.spreads_hold_privacy_note),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 24.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun UnrevealedDeckStage(cardCount: Int) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -342,10 +458,17 @@ private fun ShufflingStage() {
     ) {
         ShuffleAnimation()
         Text(
-            stringResource(R.string.spreads_shuffling),
+            text = stringResource(R.string.spreads_hold_settling_title),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 24.dp),
+        )
+        Text(
+            text = stringResource(R.string.spreads_ready_to_reveal, cardCount),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }

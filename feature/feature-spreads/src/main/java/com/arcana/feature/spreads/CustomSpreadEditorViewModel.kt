@@ -3,6 +3,7 @@ package com.arcana.feature.spreads
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.arcana.core.domain.model.CardCategory
 import com.arcana.core.domain.model.Position
 import com.arcana.core.domain.model.PositionCoords
 import com.arcana.core.domain.model.Spread
@@ -51,6 +52,7 @@ data class PositionDraft(
     val col: Int,
     val row: Int,
     val rotationDegrees: Float,
+    val allowedCategories: Set<CardCategory> = CardCategory.ALL,
     val isNew: Boolean,
 )
 
@@ -96,6 +98,7 @@ class CustomSpreadEditorViewModel @Inject constructor(
                     col = col,
                     row = row,
                     rotationDegrees = 0f,
+                    allowedCategories = CardCategory.ALL,
                     isNew = true,
                 ),
             )
@@ -115,6 +118,7 @@ class CustomSpreadEditorViewModel @Inject constructor(
                     col = (existing.coords.x * COLS - 0.5f).roundToInt().coerceIn(0, COLS - 1),
                     row = (existing.coords.y * ROWS - 0.5f).roundToInt().coerceIn(0, ROWS - 1),
                     rotationDegrees = existing.coords.rotationDegrees,
+                    allowedCategories = existing.allowedCategories.ifEmpty { CardCategory.ALL },
                     isNew = false,
                 ),
             )
@@ -143,6 +147,7 @@ class CustomSpreadEditorViewModel @Inject constructor(
                 y = (draft.row + 0.5f) / ROWS,
                 rotationDegrees = draft.rotationDegrees,
             ),
+            allowedCategories = draft.allowedCategories.ifEmpty { CardCategory.ALL },
         )
         _state.update {
             val updated = it.positions.toMutableList()

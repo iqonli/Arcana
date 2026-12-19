@@ -5,6 +5,7 @@ import com.arcana.core.database.dao.CustomSpreadDao
 import com.arcana.core.database.dao.CustomSpreadWithPositions
 import com.arcana.core.database.entity.CustomSpreadEntity
 import com.arcana.core.database.entity.CustomSpreadPositionEntity
+import com.arcana.core.domain.model.CardCategory
 import com.arcana.core.domain.model.Position
 import com.arcana.core.domain.model.PositionCoords
 import com.arcana.core.domain.model.Spread
@@ -108,6 +109,7 @@ class SpreadRepositoryImpl @Inject constructor(
                 x = p.coords.x,
                 y = p.coords.y,
                 rotationDegrees = p.coords.rotationDegrees,
+                allowedCategories = CardCategory.encode(p.allowedCategories),
             )
         }
         customSpreadDao.saveWithPositions(entity, positions)
@@ -161,6 +163,7 @@ private fun CustomSpreadWithPositions.toDomain(): Spread = Spread(
                     y = p.y,
                     rotationDegrees = p.rotationDegrees,
                 ),
+                allowedCategories = CardCategory.decode(p.allowedCategories),
             )
         },
     layout = SpreadLayout.CUSTOM,

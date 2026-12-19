@@ -16,6 +16,7 @@ data class Position(
     val label: String,
     val meaning: String,
     val coords: PositionCoords,
+    val allowedCategories: Set<CardCategory> = CardCategory.ALL,
 )
 
 /**

@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arcana.core.domain.model.CardCategory
 import com.arcana.core.domain.model.Position
 import com.arcana.feature.spreads.CustomSpreadEditorViewModel.Companion.COLS
 import com.arcana.feature.spreads.CustomSpreadEditorViewModel.Companion.ROWS
@@ -169,6 +173,16 @@ fun CustomSpreadEditorScreen(
                 onLabelChange = { v -> viewModel.updateDraft { it.copy(label = v) } },
                 onMeaningChange = { v -> viewModel.updateDraft { it.copy(meaning = v) } },
                 onCellChange = { c, r -> viewModel.updateDraft { it.copy(col = c, row = r) } },
+                onToggleCategory = { cat ->
+                    viewModel.updateDraft { d ->
+                        val next = if (cat in d.allowedCategories) {
+                            if (d.allowedCategories.size > 1) d.allowedCategories - cat else d.allowedCategories
+                        } else {
+                            d.allowedCategories + cat
+                        }
+                        d.copy(allowedCategories = next)
+                    }
+                },
                 onRotationChange = { deg -> viewModel.updateDraft { it.copy(rotationDegrees = deg) } },
                 onSave = viewModel::commitDraft,
                 onDelete = if (!draft.isNew) {
@@ -330,7 +344,7 @@ private fun PositionListRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PositionEditorDialog(
     draft: PositionDraft,
@@ -338,6 +352,7 @@ private fun PositionEditorDialog(
     onLabelChange: (String) -> Unit,
     onMeaningChange: (String) -> Unit,
     onCellChange: (col: Int, row: Int) -> Unit,
+    onToggleCategory: (CardCategory) -> Unit,
     onRotationChange: (Float) -> Unit,
     onSave: () -> Unit,
     onDelete: (() -> Unit)?,
@@ -365,6 +380,31 @@ private fun PositionEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                 )
+
+                Text(
+                    stringResource(R.string.custom_spread_card_pool),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val entries = listOf(
+                        CardCategory.MAJOR to R.string.custom_spread_pool_major,
+                        CardCategory.WANDS to R.string.custom_spread_pool_wands,
+                        CardCategory.CUPS to R.string.custom_spread_pool_cups,
+                        CardCategory.SWORDS to R.string.custom_spread_pool_swords,
+                        CardCategory.PENTACLES to R.string.custom_spread_pool_pentacles,
+                    )
+                    entries.forEach { (category, labelRes) ->
+                        FilterChip(
+                            selected = category in draft.allowedCategories,
+                            onClick = { onToggleCategory(category) },
+                            label = { Text(stringResource(labelRes)) },
+                        )
+                    }
+                }
 
                 Text(
                     stringResource(R.string.custom_spread_rotation),

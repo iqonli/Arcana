@@ -36,5 +36,12 @@ internal object Migrations {
         }
     }
 
-    val ALL = arrayOf(FROM_2_TO_3, FROM_3_TO_4)
+    /** Added optional per-position draw-pool category filter. */
+    val FROM_4_TO_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `custom_spread_positions` ADD COLUMN `allowedCategories` TEXT")
+        }
+    }
+
+    val ALL = arrayOf(FROM_2_TO_3, FROM_3_TO_4, FROM_4_TO_5)
 }

@@ -39,6 +39,7 @@ data class CustomSpreadPositionDto(
     val x: Float,
     val y: Float,
     val rotationDegrees: Float,
+    val allowedCategories: String? = null,
 )
 
 @Serializable

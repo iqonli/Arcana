@@ -65,6 +65,7 @@ class BackupRepository @Inject constructor(
                             x = p.x,
                             y = p.y,
                             rotationDegrees = p.rotationDegrees,
+                            allowedCategories = p.allowedCategories,
                         )
                     },
             )
@@ -132,6 +133,7 @@ class BackupRepository @Inject constructor(
                         x = p.x,
                         y = p.y,
                         rotationDegrees = p.rotationDegrees,
+                        allowedCategories = p.allowedCategories,
                     )
                 }
                 customSpreadDao.saveWithPositions(spreadEntity, positions)

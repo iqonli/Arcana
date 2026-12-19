@@ -42,4 +42,6 @@ data class CustomSpreadPositionEntity(
     val x: Float,
     val y: Float,
     val rotationDegrees: Float,
+    /** Comma-separated CardCategory names; null means all five categories allowed. */
+    val allowedCategories: String? = null,
 )

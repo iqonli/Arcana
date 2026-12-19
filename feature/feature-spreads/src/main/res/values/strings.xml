@@ -83,6 +83,12 @@
     <string name="custom_spread_edit_position">Edit position %1$d</string>
     <string name="custom_spread_label_field">Label (e.g. Past)</string>
     <string name="custom_spread_meaning_field">What this position represents</string>
+    <string name="custom_spread_card_pool">Card pool</string>
+    <string name="custom_spread_pool_major">Major</string>
+    <string name="custom_spread_pool_wands">Wands</string>
+    <string name="custom_spread_pool_cups">Cups</string>
+    <string name="custom_spread_pool_swords">Swords</string>
+    <string name="custom_spread_pool_pentacles">Pentacles</string>
     <string name="custom_spread_rotation">Rotation</string>
     <string name="custom_spread_position_on_board">Position on board</string>
     <string name="custom_spread_dialog_save">Save</string>
@@ -103,4 +109,12 @@
     <string name="spreads_prompt_upright">upright</string>
     <string name="spreads_prompt_reversed">reversed</string>
     <string name="spreads_prompt_rules">Write one section per card (2-3 sentences), then a short summary. Do not add cards that were not drawn.</string>
+    <string name="spreads_hold_ready_title">Hold the screen and pause for a moment.</string>
+    <string name="spreads_hold_ready_body">Release whenever it feels right. Your pause and subtle motion help shape this shuffle.</string>
+    <string name="spreads_hold_active_prompt">In stillness... release when ready</string>
+    <string name="spreads_hold_settling_title">The moment is set.</string>
+    <string name="spreads_hold_settling_body">Arranging the deck and preparing your cards.</string>
+    <string name="spreads_hold_privacy_note">Touch and sensor data captured during this hold are used only on-device to derive this draw seed, and are not uploaded or saved.</string>
+    <string name="spreads_ready_to_reveal">%1$d cards are ready to turn over.</string>
+    <string name="spreads_reveal_cards">Reveal</string>
 </resources>

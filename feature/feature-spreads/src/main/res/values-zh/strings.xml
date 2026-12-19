@@ -83,6 +83,12 @@
     <string name="custom_spread_edit_position">编辑位置 %1$d</string>
     <string name="custom_spread_label_field">标签（例如：过去）</string>
     <string name="custom_spread_meaning_field">位置含义</string>
+    <string name="custom_spread_card_pool">抽牌范围</string>
+    <string name="custom_spread_pool_major">大阿卡纳</string>
+    <string name="custom_spread_pool_wands">权杖</string>
+    <string name="custom_spread_pool_cups">圣杯</string>
+    <string name="custom_spread_pool_swords">宝剑</string>
+    <string name="custom_spread_pool_pentacles">星币</string>
     <string name="custom_spread_rotation">旋转角度</string>
     <string name="custom_spread_position_on_board">牌桌位置</string>
     <string name="custom_spread_dialog_save">保存</string>
@@ -103,4 +109,12 @@
     <string name="spreads_prompt_upright">正位</string>
     <string name="spreads_prompt_reversed">逆位</string>
     <string name="spreads_prompt_rules">每张牌写一段（2 到 3 句），最后写一段总结；不要添加没有抽到的牌。</string>
+    <string name="spreads_hold_ready_title">长按屏幕，安静停留片刻。</string>
+    <string name="spreads_hold_ready_body">当你觉得时机到了，松开手指即可落定。此刻的停顿与细微变化，会参与这一次洗牌。</string>
+    <string name="spreads_hold_active_prompt">静默中……觉得差不多时松开</string>
+    <string name="spreads_hold_settling_title">时机已定。</string>
+    <string name="spreads_hold_settling_body">正在整理牌序，为你准备眼前的牌。</string>
+    <string name="spreads_hold_privacy_note">本次长按期间的触控与设备传感器数据，仅在本机用于生成本次抽牌的随机种子。数据不会上传，也不会保存为个人记录。</string>
+    <string name="spreads_ready_to_reveal">%1$d 张牌已落定，点击翻开查看。</string>
+    <string name="spreads_reveal_cards">翻开</string>
 </resources>
