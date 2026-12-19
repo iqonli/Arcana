@@ -76,6 +76,7 @@ fun buildReadingPrompt(
             "question" to PromptValue.Text(trimmedQuestion),
             "has_question" to PromptValue.Flag(trimmedQuestion.isNotBlank()),
             "tone" to PromptValue.Text(context.getString(tone.labelRes())),
+            "language" to PromptValue.Text(readingLanguage(context)),
             "cards" to PromptValue.Items(cardItems),
             "cards_text" to PromptValue.Text(cardsText),
         )
@@ -83,6 +84,15 @@ fun buildReadingPrompt(
         if (rendered is RenderResult.Success) return rendered.text
     }
     return defaultReadingPrompt(context, spread, drawn, question, tone)
+}
+
+private fun readingLanguage(context: Context): String {
+    val locale = context.resources.configuration.locales[0]
+    if (locale.language == "zh") {
+        val traditional = locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO")
+        return if (traditional) "Traditional Chinese" else "Simplified Chinese"
+    }
+    return locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
 }
 
 private fun defaultReadingPrompt(
@@ -125,4 +135,6 @@ private fun defaultReadingPrompt(
     }
     appendLine()
     append(context.getString(R.string.spreads_prompt_rules))
+    appendLine()
+    append(context.getString(R.string.spreads_prompt_language, readingLanguage(context)))
 }
