@@ -372,6 +372,16 @@ object PromptTemplateCatalog {
         "position_meaning",
     )
 
+    // Export cards are built by ReadingPrompt and intentionally expose only these fields.
+    private val exportCardItemVars = setOf(
+        "number",
+        "card_name",
+        "orientation",
+        "position_label",
+        "position_meaning",
+        "keywords",
+    )
+
     fun variablesFor(id: PromptTemplateId): List<PromptVariableSpec> = when (id) {
         PromptTemplateId.CLAUDE_SYSTEM -> listOf(
             PromptVariableSpec("{{tone}}", "风格名称", "Tone"),
@@ -447,7 +457,7 @@ Keywords: {{keywords}}
     fun allowedVariablesFor(id: PromptTemplateId): Set<String> = when (id) {
         PromptTemplateId.CLAUDE_SYSTEM -> setOf("tone", "tone_hint", "language", "summary_heading")
         PromptTemplateId.CLAUDE_USER -> setOf("question", "has_question", "spread_name", "card_count", "cards_text")
-        PromptTemplateId.LOCAL_SYSTEM -> setOf("tone", "tone_hint", "language")
+        PromptTemplateId.LOCAL_SYSTEM -> setOf("tone", "tone_hint", "language", "has_language")
         PromptTemplateId.LOCAL_CARD -> setOf(
             "number", "total", "card_name", "orientation", "position_label",
             "position_meaning", "keywords", "card_brief", "sentence_count",
@@ -467,7 +477,7 @@ Keywords: {{keywords}}
 
     fun allowedItemVariablesFor(id: PromptTemplateId): Map<String, Set<String>> = when (id) {
         PromptTemplateId.CLAUDE_USER -> mapOf("cards" to cardItemVars)
-        PromptTemplateId.EXPORT_PROMPT -> mapOf("cards" to cardItemVars, "positions" to positionItemVars)
+        PromptTemplateId.EXPORT_PROMPT -> mapOf("cards" to exportCardItemVars, "positions" to positionItemVars)
         else -> emptyMap()
     }
 
@@ -502,7 +512,7 @@ Keywords: {{keywords}}
         """.trimIndent()
 
         PromptTemplateId.LOCAL_SYSTEM -> """
-            {{tone_hint}} Write no lists and no headings. Write the reading in {{language}}.
+            {{tone_hint}} Write no lists and no headings.{{#if has_language}} Write the reading in {{language}}.{{/if}}
         """.trimIndent()
 
         PromptTemplateId.LOCAL_CARD -> """
@@ -582,6 +592,7 @@ Keywords: {{keywords}}
                 "You write tarot readings. You speak straight to the reader as \"you\", in plain everyday sentences. Be grounded, honest and plainspoken. No mysticism for its own sake.",
             ),
             "language" to PromptValue.Text(if (chinese) "Simplified Chinese" else "English"),
+            "has_language" to PromptValue.Flag(true),
             "summary_heading" to PromptValue.Text(if (chinese) "## 总结" else "## Summary"),
             "question" to PromptValue.Text(if (chinese) "我接下来三个月的工作方向怎么样？" else "How should I approach my work over the next three months?"),
             "has_question" to PromptValue.Flag(true),
