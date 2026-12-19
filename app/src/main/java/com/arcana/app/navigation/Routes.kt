@@ -55,4 +55,7 @@ object Routes {
 
     /** Display language picker. Reachable from Settings -> Display language. */
     const val LANGUAGE = "language"
+
+    /** Custom prompt templates editor. Reachable from Settings -> Who writes the reading. */
+    const val PROMPT_TEMPLATES = "promptTemplates"
 }

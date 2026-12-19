@@ -2,6 +2,7 @@ package com.arcana.service.ai.local
 
 import android.content.Context
 import com.arcana.core.domain.model.AiBackendType
+import com.arcana.core.domain.repository.SettingsRepository
 import com.arcana.service.ai.InterpretationChunk
 import com.arcana.service.ai.InterpretationRequest
 import com.arcana.service.ai.ReadingScript
@@ -12,6 +13,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
 import java.io.IOException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -26,6 +28,7 @@ class LocalLlmInterpreter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: ModelStore,
     private val engine: LlamaEngine,
+    private val settingsRepository: SettingsRepository,
 ) : TarotInterpreter {
 
     override val type = AiBackendType.LOCAL_LLM
@@ -39,9 +42,16 @@ class LocalLlmInterpreter @Inject constructor(
             return@channelFlow
         }
         send(InterpretationChunk.Status(context.getString(R.string.local_status_waking)))
+        // Capture one immutable template snapshot per reading so mid-reading edits cannot split turns.
+        val templates = settingsRepository.promptTemplates.first()
         try {
             engine.converse(file) {
-                val script = ReadingScript.of(request, chineseLanguage(), context.getString(R.string.prompt_summary_heading))
+                val script = ReadingScript.of(
+                    request = request,
+                    language = chineseLanguage(),
+                    summaryHeading = context.getString(R.string.prompt_summary_heading),
+                    templates = templates,
+                )
                 fun begin() = begin(script.system, spec.temperature, spec.topK, spec.topP, spec.repeatPenalty)
                 begin()
                 script.turns.forEachIndexed { i, turn ->

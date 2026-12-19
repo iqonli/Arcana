@@ -68,6 +68,7 @@ data class ReadingFlowUiState(
     val savedReadingId: String? = null,
     /** Offer to install an on-device model, the first time Interpret is tapped. */
     val offerInstall: Boolean = false,
+    val exportPromptTemplate: String = "",
 )
 
 @HiltViewModel
@@ -105,6 +106,11 @@ class ReadingFlowViewModel @Inject constructor(
                 return@launch
             }
             _state.update { restore(it.copy(spread = spread, deck = settingsRepository.currentDeck())) }
+        }
+        viewModelScope.launch {
+            settingsRepository.promptTemplates.collect { templates ->
+                _state.update { it.copy(exportPromptTemplate = templates.exportPrompt) }
+            }
         }
     }
 

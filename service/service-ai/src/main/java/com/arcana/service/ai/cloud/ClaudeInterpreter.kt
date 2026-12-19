@@ -65,6 +65,7 @@ class ClaudeInterpreter @Inject constructor(
         emit(InterpretationChunk.Status(context.getString(R.string.claude_status_asking)))
 
         val language = PromptBuilder.responseLanguage(context)
+        val templates = settingsRepository.promptTemplates.first()
         val body = ClaudeMessagesRequest(
             model = ai.claudeModelId.ifBlank { ClaudeModels.DEFAULT },
             max_tokens = 1500,
@@ -72,8 +73,18 @@ class ClaudeInterpreter @Inject constructor(
                 tone = request.tone,
                 language = language,
                 summaryHeading = context.getString(R.string.prompt_summary_heading),
+                customTemplate = templates.claudeSystem,
             ),
-            messages = listOf(ClaudeMessage(role = "user", content = PromptBuilder.user(request, language))),
+            messages = listOf(
+                ClaudeMessage(
+                    role = "user",
+                    content = PromptBuilder.user(
+                        request = request,
+                        language = language,
+                        customTemplate = templates.claudeUser,
+                    ),
+                ),
+            ),
         )
         val httpRequest = Request.Builder()
             .url("https://api.anthropic.com/v1/messages")

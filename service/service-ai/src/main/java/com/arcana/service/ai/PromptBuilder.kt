@@ -1,6 +1,10 @@
 package com.arcana.service.ai
 
 import android.content.Context
+import com.arcana.core.domain.model.Orientation
+import com.arcana.core.domain.prompt.PromptTemplateEngine
+import com.arcana.core.domain.prompt.PromptValue
+import com.arcana.core.domain.prompt.RenderResult
 import java.util.Locale
 
 /**
@@ -13,6 +17,25 @@ internal object PromptBuilder {
         tone: InterpretationTone,
         language: String? = null,
         summaryHeading: String = "## Summary",
+        customTemplate: String = "",
+    ): String {
+        if (customTemplate.isNotBlank()) {
+            val ctx = mapOf(
+                "tone" to PromptValue.Text(tone.name.lowercase(Locale.ROOT).replaceFirstChar(Char::uppercase)),
+                "tone_hint" to PromptValue.Text(ReadingScript.voice(tone)),
+                "language" to PromptValue.Text(language.orEmpty()),
+                "summary_heading" to PromptValue.Text(summaryHeading),
+            )
+            val rendered = PromptTemplateEngine.render(customTemplate, ctx)
+            if (rendered is RenderResult.Success) return rendered.text
+        }
+        return defaultSystem(tone, language, summaryHeading)
+    }
+
+    private fun defaultSystem(
+        tone: InterpretationTone,
+        language: String?,
+        summaryHeading: String,
     ): String = buildString {
         append(ReadingScript.voice(tone))
         append("\n\n")
@@ -25,7 +48,48 @@ internal object PromptBuilder {
         }
     }
 
-    fun user(request: InterpretationRequest, language: String? = null): String = buildString {
+    fun user(
+        request: InterpretationRequest,
+        language: String? = null,
+        customTemplate: String = "",
+    ): String {
+        if (customTemplate.isNotBlank()) {
+            val drawn = request.drawnCards.sortedBy { it.positionIndex }
+            val question = ReadingScript.question(request)
+            val chinese = language?.contains("Chinese", ignoreCase = true) == true
+            val cardItems = drawn.mapIndexed { i, card ->
+                val position = request.spread.positions.firstOrNull { it.index == card.positionIndex }
+                val reversed = card.orientation == Orientation.REVERSED
+                val keywords = if (reversed) card.card.keywordsReversed else card.card.keywordsUpright
+                mapOf(
+                    "number" to PromptValue.Number(i + 1),
+                    "card_name" to PromptValue.Text(card.card.name),
+                    "orientation" to PromptValue.Text(if (reversed) "reversed" else "upright"),
+                    "position_label" to PromptValue.Text(position?.label.orEmpty()),
+                    "position_meaning" to PromptValue.Text(position?.meaning.orEmpty()),
+                    "keywords" to PromptValue.Text(keywords.joinToString(", ")),
+                    "heading" to PromptValue.Text(ReadingScript.heading(card, position, numbered = drawn.size > 1, chinese = chinese)),
+                    "card_brief" to PromptValue.Text(ReadingScript.cardBrief(i + 1, drawn.size, card, position)),
+                )
+            }
+            val cardsText = cardItems.joinToString("\n\n") {
+                "${it["card_brief"]!!.asText()}\nHeading to use: ${it["heading"]!!.asText()}"
+            }
+            val ctx = mapOf(
+                "question" to PromptValue.Text(question.orEmpty()),
+                "has_question" to PromptValue.Flag(question?.isNotBlank() == true),
+                "spread_name" to PromptValue.Text(request.spread.name),
+                "card_count" to PromptValue.Number(drawn.size),
+                "cards" to PromptValue.Items(cardItems),
+                "cards_text" to PromptValue.Text(cardsText),
+            )
+            val rendered = PromptTemplateEngine.render(customTemplate, ctx)
+            if (rendered is RenderResult.Success) return rendered.text
+        }
+        return defaultUser(request, language)
+    }
+
+    private fun defaultUser(request: InterpretationRequest, language: String?): String = buildString {
         val drawn = request.drawnCards.sortedBy { it.positionIndex }
         val question = ReadingScript.question(request)
         val chinese = language?.contains("Chinese", ignoreCase = true) == true

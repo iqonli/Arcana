@@ -12,6 +12,8 @@ import com.arcana.core.domain.model.AppearanceSettings
 import com.arcana.core.domain.model.DeckArt
 import com.arcana.core.domain.model.ThemeMode
 import com.arcana.core.domain.model.ThemePreset
+import com.arcana.core.domain.prompt.PromptTemplateId
+import com.arcana.core.domain.prompt.PromptTemplates
 import com.arcana.core.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +43,13 @@ class SettingsRepositoryImpl @Inject constructor(
 
         // Comma-separated ids. No spread id contains a comma.
         val SPREAD_ORDER = stringPreferencesKey("spread_order")
+
+        val PROMPT_CLAUDE_SYSTEM = stringPreferencesKey(PromptTemplateId.CLAUDE_SYSTEM.storageKey)
+        val PROMPT_CLAUDE_USER = stringPreferencesKey(PromptTemplateId.CLAUDE_USER.storageKey)
+        val PROMPT_LOCAL_SYSTEM = stringPreferencesKey(PromptTemplateId.LOCAL_SYSTEM.storageKey)
+        val PROMPT_LOCAL_CARD = stringPreferencesKey(PromptTemplateId.LOCAL_CARD.storageKey)
+        val PROMPT_LOCAL_SUMMARY = stringPreferencesKey(PromptTemplateId.LOCAL_SUMMARY.storageKey)
+        val PROMPT_EXPORT = stringPreferencesKey(PromptTemplateId.EXPORT_PROMPT.storageKey)
     }
 
     private val themes: List<ThemePreset> =
@@ -115,7 +124,34 @@ class SettingsRepositoryImpl @Inject constructor(
         context.settingsDataStore.edit { it[Keys.LOCAL_MODEL] = id }
     }
 
+    override val promptTemplates: Flow<PromptTemplates> = context.settingsDataStore.data.map { prefs ->
+        PromptTemplates(
+            claudeSystem = prefs[Keys.PROMPT_CLAUDE_SYSTEM].orEmpty(),
+            claudeUser = prefs[Keys.PROMPT_CLAUDE_USER].orEmpty(),
+            localSystem = prefs[Keys.PROMPT_LOCAL_SYSTEM].orEmpty(),
+            localCard = prefs[Keys.PROMPT_LOCAL_CARD].orEmpty(),
+            localSummary = prefs[Keys.PROMPT_LOCAL_SUMMARY].orEmpty(),
+            exportPrompt = prefs[Keys.PROMPT_EXPORT].orEmpty(),
+        )
+    }
+
     override suspend fun setInterpretPromptShown(shown: Boolean) {
         context.settingsDataStore.edit { it[Keys.INTERPRET_PROMPT_SHOWN] = shown }
+    }
+
+    override suspend fun setPromptTemplate(id: PromptTemplateId, template: String) {
+        val key = promptKey(id)
+        context.settingsDataStore.edit { prefs ->
+            if (template.isBlank()) prefs.remove(key) else prefs[key] = template
+        }
+    }
+
+    private fun promptKey(id: PromptTemplateId) = when (id) {
+        PromptTemplateId.CLAUDE_SYSTEM -> Keys.PROMPT_CLAUDE_SYSTEM
+        PromptTemplateId.CLAUDE_USER -> Keys.PROMPT_CLAUDE_USER
+        PromptTemplateId.LOCAL_SYSTEM -> Keys.PROMPT_LOCAL_SYSTEM
+        PromptTemplateId.LOCAL_CARD -> Keys.PROMPT_LOCAL_CARD
+        PromptTemplateId.LOCAL_SUMMARY -> Keys.PROMPT_LOCAL_SUMMARY
+        PromptTemplateId.EXPORT_PROMPT -> Keys.PROMPT_EXPORT
     }
 }

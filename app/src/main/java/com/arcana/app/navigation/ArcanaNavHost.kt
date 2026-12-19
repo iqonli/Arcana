@@ -18,6 +18,7 @@ import com.arcana.feature.settings.BackupScreen
 import com.arcana.feature.settings.LanguageScreen
 import com.arcana.feature.settings.EditDeckScreen
 import com.arcana.feature.settings.ManageDecksScreen
+import com.arcana.feature.settings.PromptTemplatesScreen
 import com.arcana.feature.spreads.CustomSpreadEditorScreen
 import com.arcana.feature.spreads.ReadingFlowScreen
 import com.arcana.feature.spreads.SpreadOverviewScreen
@@ -47,11 +48,15 @@ fun ArcanaNavHost(
                 onEditCustomSpread = { id -> navController.navigate(Routes.customSpreadEdit(id)) },
                 onDisplayLanguage = { navController.navigate(Routes.LANGUAGE) },
                 onManageDecks = { navController.navigate(Routes.MANAGE_DECKS) },
+                onPromptTemplates = { navController.navigate(Routes.PROMPT_TEMPLATES) },
                 onBackupRestore = { navController.navigate(Routes.BACKUP) },
             )
         }
         composable(Routes.LANGUAGE) {
             LanguageScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.PROMPT_TEMPLATES) {
+            PromptTemplatesScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.BACKUP) {
             BackupScreen(onBack = { navController.popBackStack() })

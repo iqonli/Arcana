@@ -3,6 +3,11 @@ package com.arcana.service.ai
 import com.arcana.core.domain.model.DrawnCard
 import com.arcana.core.domain.model.Orientation
 import com.arcana.core.domain.model.Position
+import com.arcana.core.domain.prompt.PromptTemplateEngine
+import com.arcana.core.domain.prompt.PromptTemplates
+import com.arcana.core.domain.prompt.PromptValue
+import com.arcana.core.domain.prompt.RenderResult
+import java.util.Locale
 
 /**
  * A reading, planned as a conversation for a small on-device model.
@@ -59,7 +64,12 @@ data class ReadingScript(
         private const val SUMMARY_TOKENS = 340
         private const val QUESTION_LIMIT = 300
 
-        fun of(request: InterpretationRequest, language: String? = null, summaryHeading: String = "## Summary"): ReadingScript {
+        fun of(
+            request: InterpretationRequest,
+            language: String? = null,
+            summaryHeading: String = "## Summary",
+            templates: PromptTemplates = PromptTemplates(),
+        ): ReadingScript {
             val drawn = request.drawnCards.sortedBy { it.positionIndex }
             val question = question(request)
             val single = drawn.size == 1
@@ -73,11 +83,34 @@ data class ReadingScript(
 
             drawn.forEachIndexed { i, card ->
                 val position = request.spread.positions.firstOrNull { it.index == card.positionIndex }
+                val brief = cardBrief(i + 1, drawn.size, card, position)
+                val defaultPrompt = brief + "\n\n" +
+                    "Write ${count(length)} sentences to the reader about what this card says" +
+                    (if (question != null) " about their question." else " about their life right now.")
+                val customCardPrompt = if (templates.localCard.isNotBlank()) {
+                    val reversed = card.orientation == Orientation.REVERSED
+                    val keywords = if (reversed) card.card.keywordsReversed else card.card.keywordsUpright
+                    val ctx = mapOf(
+                        "number" to PromptValue.Number(i + 1),
+                        "total" to PromptValue.Number(drawn.size),
+                        "card_name" to PromptValue.Text(card.card.name),
+                        "orientation" to PromptValue.Text(if (reversed) "reversed" else "upright"),
+                        "position_label" to PromptValue.Text(position?.label.orEmpty()),
+                        "position_meaning" to PromptValue.Text(position?.meaning.orEmpty()),
+                        "keywords" to PromptValue.Text(keywords.joinToString(", ")),
+                        "card_brief" to PromptValue.Text(brief),
+                        "sentence_count" to PromptValue.Text(count(length)),
+                        "question" to PromptValue.Text(question.orEmpty()),
+                        "has_question" to PromptValue.Flag(question != null),
+                    )
+                    (PromptTemplateEngine.render(templates.localCard, ctx) as? RenderResult.Success)?.text
+                } else {
+                    null
+                }
+                // Only Turn.prompt may be replaced by user templates; grammar, maxTokens, heading, and recap stay immutable.
                 turns += Turn(
                     heading = heading(card, position, numbered = !single, chinese = language != null),
-                    prompt = cardBrief(i + 1, drawn.size, card, position) + "\n\n" +
-                        "Write ${count(length)} sentences to the reader about what this card says" +
-                        (if (question != null) " about their question." else " about their life right now."),
+                    prompt = customCardPrompt ?: defaultPrompt,
                     grammar = sentences(length, subject(position), chinese = language != null),
                     maxTokens = CARD_TOKENS,
                     recap = recap(card, position),
@@ -85,10 +118,22 @@ data class ReadingScript(
             }
 
             if (!single) {
+                val defaultSummaryPrompt = "That was the last card. Write 2 to 4 sentences to the reader that tie all ${drawn.size} cards together" +
+                    (if (question != null) " and answer their question plainly." else " and say what to carry forward.")
+                val customSummaryPrompt = if (templates.localSummary.isNotBlank()) {
+                    val ctx = mapOf(
+                        "total" to PromptValue.Number(drawn.size),
+                        "spread_name" to PromptValue.Text(request.spread.name),
+                        "question" to PromptValue.Text(question.orEmpty()),
+                        "has_question" to PromptValue.Flag(question != null),
+                    )
+                    (PromptTemplateEngine.render(templates.localSummary, ctx) as? RenderResult.Success)?.text
+                } else {
+                    null
+                }
                 turns += Turn(
                     heading = summaryHeading,
-                    prompt = "That was the last card. Write 2 to 4 sentences to the reader that tie all ${drawn.size} cards together" +
-                        (if (question != null) " and answer their question plainly." else " and say what to carry forward."),
+                    prompt = customSummaryPrompt ?: defaultSummaryPrompt,
                     grammar = sentences(2..4, Subject.READER, chinese = language != null),
                     maxTokens = SUMMARY_TOKENS,
                     recap = null,
@@ -102,7 +147,7 @@ data class ReadingScript(
                 )
                 append("Spread: ${request.spread.name}.\n\n")
             }
-            return ReadingScript(system(request.tone, language), opening, turns)
+            return ReadingScript(system(request.tone, language, templates.localSystem), opening, turns)
         }
 
         /** The question as it goes into a prompt: one line, no quote marks of its own, not too long. */
@@ -116,9 +161,23 @@ data class ReadingScript(
                 "Never explain what tarot is and never describe the picture on the card. " +
                 tone.systemHint
 
-        fun system(tone: InterpretationTone, language: String? = null): String =
-            voice(tone) + " Write no lists and no headings." +
+        fun system(
+            tone: InterpretationTone,
+            language: String? = null,
+            customTemplate: String = "",
+        ): String {
+            if (customTemplate.isNotBlank()) {
+                val ctx = mapOf(
+                    "tone" to PromptValue.Text(tone.name.lowercase(Locale.ROOT).replaceFirstChar(Char::uppercase)),
+                    "tone_hint" to PromptValue.Text(voice(tone)),
+                    "language" to PromptValue.Text(language.orEmpty()),
+                )
+                val rendered = PromptTemplateEngine.render(customTemplate, ctx)
+                if (rendered is RenderResult.Success) return rendered.text
+            }
+            return voice(tone) + " Write no lists and no headings." +
                 (if (language != null) " Write the reading in $language." else "")
+        }
 
         /** The heading for one card: position first, since that is how a spread is read. */
         fun heading(card: DrawnCard, position: Position?, numbered: Boolean, chinese: Boolean = false): String {

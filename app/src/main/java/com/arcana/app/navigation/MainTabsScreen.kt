@@ -52,6 +52,7 @@ fun MainTabsScreen(
     onEditCustomSpread: (spreadId: String) -> Unit,
     onDisplayLanguage: () -> Unit,
     onManageDecks: () -> Unit,
+    onPromptTemplates: () -> Unit,
     onBackupRestore: () -> Unit,
 ) {
     val tabs = listOf(
@@ -125,6 +126,7 @@ fun MainTabsScreen(
                 SettingsScreen(
                     onDisplayLanguage = onDisplayLanguage,
                     onManageDecks = onManageDecks,
+                    onPromptTemplates = onPromptTemplates,
                     onBackupRestore = onBackupRestore,
                     onWhatsNew = if (notes != null) ({ showNotes = true }) else null,
                 )

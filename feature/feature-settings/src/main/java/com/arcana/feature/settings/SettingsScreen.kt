@@ -86,6 +86,7 @@ import com.arcana.service.ai.local.titleRes
 fun SettingsScreen(
     onDisplayLanguage: () -> Unit = {},
     onManageDecks: () -> Unit,
+    onPromptTemplates: () -> Unit = {},
     onBackupRestore: () -> Unit,
     /** Opens the list of recent changes. Null in a build that carries none. */
     onWhatsNew: (() -> Unit)? = null,
@@ -168,6 +169,13 @@ fun SettingsScreen(
 
             item { HorizontalDivider(Modifier.padding(top = 8.dp)) }
             item { SectionLabel(stringResource(R.string.settings_section_who_writes)) }
+            item {
+                LinkCard(
+                    title = stringResource(R.string.settings_prompt_templates_title),
+                    hint = stringResource(R.string.settings_prompt_templates_hint),
+                    onClick = onPromptTemplates,
+                )
+            }
             item {
                 ChoiceRow(
                     title = stringResource(R.string.settings_backend_cards_title),

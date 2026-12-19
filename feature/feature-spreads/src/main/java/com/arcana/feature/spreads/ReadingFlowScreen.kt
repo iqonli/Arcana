@@ -183,7 +183,7 @@ fun ReadingFlowScreen(
                         if (current != null) {
                             clipboard.setText(
                                 AnnotatedString(
-                                    buildReadingPrompt(context, current, state.drawn, state.question, state.tone),
+                                    buildReadingPrompt(context, current, state.drawn, state.question, state.tone, state.exportPromptTemplate),
                                 ),
                             )
                             scope.launch { snackbar.showSnackbar(promptCopiedMessage) }

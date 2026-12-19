@@ -6,6 +6,8 @@ import com.arcana.core.domain.model.AppearanceSettings
 import com.arcana.core.domain.model.DeckArt
 import com.arcana.core.domain.model.ThemeMode
 import com.arcana.core.domain.model.ThemePreset
+import com.arcana.core.domain.prompt.PromptTemplateId
+import com.arcana.core.domain.prompt.PromptTemplates
 import kotlinx.coroutines.flow.Flow
 
 interface SettingsRepository {
@@ -34,5 +36,8 @@ interface SettingsRepository {
     suspend fun setClaudeApiKey(key: String)
     suspend fun setClaudeModelId(id: String)
     suspend fun setLocalModelId(id: String)
+    val promptTemplates: Flow<PromptTemplates>
+
     suspend fun setInterpretPromptShown(shown: Boolean)
+    suspend fun setPromptTemplate(id: PromptTemplateId, template: String)
 }
