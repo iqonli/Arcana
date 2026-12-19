@@ -112,7 +112,7 @@ data class ReadingScript(
                 turns += Turn(
                     heading = heading(card, position, numbered = !single, chinese = chinese),
                     prompt = customCardPrompt ?: defaultPrompt,
-                    grammar = sentences(length, subject(position), chinese = language != null),
+                    grammar = sentences(length, subject(position), chinese = chinese),
                     maxTokens = CARD_TOKENS,
                     recap = recap(card, position),
                 )
@@ -135,7 +135,7 @@ data class ReadingScript(
                 turns += Turn(
                     heading = summaryHeading,
                     prompt = customSummaryPrompt ?: defaultSummaryPrompt,
-                    grammar = sentences(2..4, Subject.READER, chinese = language != null),
+                    grammar = sentences(2..4, Subject.READER, chinese = chinese),
                     maxTokens = SUMMARY_TOKENS,
                     recap = null,
                 )
