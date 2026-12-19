@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import javax.inject.Inject
 
 enum class ReadingStage { QUESTION, SHUFFLING, READING }
@@ -157,6 +158,9 @@ class ReadingFlowViewModel @Inject constructor(
                     val session = DrawSeedBuilder.buildSession(seedInput)
                     drawSpread(spread, allowReversed = current.allowReversed, session = session)
                 }
+                // Keep the settling ritual visible briefly after the draw is ready.
+                // The UI uses the same waiting content key before and after this update.
+                delay(350L)
                 change {
                     it.copy(
                         drawn = drawn,
