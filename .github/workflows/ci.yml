@@ -18,8 +18,18 @@ on:
         description: Cut a nightly even if main has not moved since the last one
         type: boolean
         default: false
+      version_name:
+        description: Optional version name override (for example 1.0.0)
+        type: string
+        required: false
+        default: ''
+      version_code:
+        description: Optional positive integer version code override
+        type: string
+        required: false
+        default: ''
   push:
-    branches: [ main, canary ]
+    branches: [ main, canary, 'i18n/zh-cn+sca' ]
     # Things that provably never reach the APK. Workflow files are NOT ignored on purpose: they
     # change the build itself.
     paths-ignore:
@@ -100,15 +110,37 @@ jobs:
 
       - name: Derive build version
         id: ver
-        # One rising line for every channel (1000 + run), so moving between canary, nightly and
-        # stable is always a plain upgrade. Only the NAME says which channel a build came from.
+        # One rising versionCode line for every channel, so moving between channels is a plain upgrade.
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/canary" ]; then
-            echo "name=0.7.${{ github.run_number }}-canary" >> "$GITHUB_OUTPUT"
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            if [[ ! "$INPUT_VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "Invalid version_name: $INPUT_VERSION_NAME" >&2
+              exit 1
+            fi
+            NAME="$INPUT_VERSION_NAME"
+          elif [ "${{ github.ref }}" = "refs/heads/i18n/zh-cn+sca" ]; then
+            NAME="0.8.0"
+          elif [ "${{ github.ref }}" = "refs/heads/canary" ]; then
+            NAME="0.7.${{ github.run_number }}-canary"
           else
-            echo "name=0.7.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            NAME="0.7.${{ github.run_number }}"
           fi
-          echo "code=$(( 1000 + ${{ github.run_number }} ))" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$INPUT_VERSION_CODE" ]; then
+            if [[ ! "$INPUT_VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+              echo "version_code must be a positive integer." >&2
+              exit 1
+            fi
+            CODE="$INPUT_VERSION_CODE"
+          else
+            CODE=$(( 1000 + ${{ github.run_number }} ))
+          fi
+
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
       - name: Write the What's new notes
         # The last dozen user-facing changes ride inside the APK, so the app never has to ask a
