@@ -48,7 +48,8 @@ class LocalLlmInterpreter @Inject constructor(
             engine.converse(file) {
                 val script = ReadingScript.of(
                     request = request,
-                    language = chineseLanguage(),
+                    language = readingLanguage(),
+                    chinese = isChineseLanguage(),
                     summaryHeading = context.getString(R.string.prompt_summary_heading),
                     templates = templates,
                 )
@@ -90,11 +91,16 @@ class LocalLlmInterpreter @Inject constructor(
         }
     }
 
-    private fun chineseLanguage(): String? {
+    private fun isChineseLanguage(): Boolean =
+        context.resources.configuration.locales[0].language == "zh"
+
+    private fun readingLanguage(): String {
         val locale = context.resources.configuration.locales[0]
-        if (locale.language != "zh") return null
-        val traditional = locale.script == "Hant" || locale.country == "TW" || locale.country == "HK" || locale.country == "MO"
-        return if (traditional) "Traditional Chinese" else "Simplified Chinese"
+        if (locale.language == "zh") {
+            val traditional = locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO")
+            return if (traditional) "Traditional Chinese" else "Simplified Chinese"
+        }
+        return locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
     }
 
     private companion object {
