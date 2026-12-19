@@ -367,7 +367,6 @@ private fun QuestionStage(
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun MeditationHoldStage(
     phase: MeditationPhase,
@@ -380,6 +379,8 @@ private fun MeditationHoldStage(
     val collector = remember { MeditationSeedCollector(context) }
     var showDataDialog by remember { mutableStateOf(false) }
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
+    // Tracks the pointer stream only; the ViewModel remains the source of UI phase.
+    var gestureActive by remember { mutableStateOf(false) }
 
     val isHolding = phase == MeditationPhase.HOLDING
     val showComputing = phase == MeditationPhase.SETTLING
@@ -404,18 +405,20 @@ private fun MeditationHoldStage(
                     val h = areaSize.height.toFloat().coerceAtLeast(1f)
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
-                            if (phase == MeditationPhase.READY) {
+                            if (phase == MeditationPhase.READY && !gestureActive) {
+                                gestureActive = true
                                 onHoldStarted()
                                 collector.startHold(event, w, h)
                             }
                             true
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            if (isHolding) collector.recordMove(event, w, h)
+                            if (gestureActive) collector.recordMove(event, w, h)
                             true
                         }
                         MotionEvent.ACTION_UP -> {
-                            if (isHolding) {
+                            if (gestureActive) {
+                                gestureActive = false
                                 val bundle = collector.finishHold(event, w, h)
                                 if (bundle != null) {
                                     onHoldCompleted(bundle)
@@ -426,6 +429,7 @@ private fun MeditationHoldStage(
                             true
                         }
                         MotionEvent.ACTION_CANCEL -> {
+                            gestureActive = false
                             collector.cancelHold()
                             onHoldCancelled()
                             true
