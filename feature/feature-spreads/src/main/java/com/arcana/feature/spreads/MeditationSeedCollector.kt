@@ -178,8 +178,7 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
                     droppedSensors[type] = buf.droppedCount
                 }
             }
-            sensorSnap.sortBy { it.sensorTimestampNanos }
-
+            // Sorting is deferred to DrawSeedBuilder on Dispatchers.Default.
             val accSnap = accuracyBuffer.snapshot(upNano)
             val droppedAcc = accuracyBuffer.droppedCount
             val truncated = droppedTouch > 0 || droppedSensors.isNotEmpty() || droppedAcc > 0
@@ -396,9 +395,12 @@ object DrawSeedBuilder {
             out.writeBoolean(t.isHistorical)
         }
 
+        // Canonicalize sensor ordering off the UI thread; buildSession is called
+        // from Dispatchers.Default by ReadingFlowViewModel.
+        val sortedSensorRecords = bundle.sensorRecords.sortedBy { it.sensorTimestampNanos }
         out.writeByte(0x05)
-        out.writeInt(bundle.sensorRecords.size)
-        for (s in bundle.sensorRecords) {
+        out.writeInt(sortedSensorRecords.size)
+        for (s in sortedSensorRecords) {
             out.writeInt(s.sensorType)
             out.writeLong(s.sensorTimestampNanos)
             out.writeInt(s.values.size)
