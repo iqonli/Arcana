@@ -160,7 +160,7 @@ class ReadingFlowViewModel @Inject constructor(
                 }
                 // Keep the settling ritual visible briefly after the draw is ready.
                 // The UI uses the same waiting content key before and after this update.
-                delay(350L)
+                delay(500L)
                 change {
                     it.copy(
                         drawn = drawn,
