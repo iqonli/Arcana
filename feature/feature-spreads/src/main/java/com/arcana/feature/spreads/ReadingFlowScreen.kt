@@ -70,6 +70,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -226,7 +227,7 @@ fun ReadingFlowScreen(
                         onHoldCompleted = viewModel::completeMeditationHold,
                     )
                     ReadingStage.READING -> if (!state.isRevealed) {
-                        UnrevealedDeckStage(cardCount = state.drawn.size)
+                        UnrevealedDeckStage()
                     } else ReadingPage(
                         state = state,
                         downloads = viewModel.installable.mapNotNull { spec -> modelStates[spec.id]?.let { spec to it } },
@@ -373,95 +374,145 @@ private fun MeditationHoldStage(
     val context = LocalContext.current
     val collector = remember { MeditationSeedCollector(context) }
     var isHolding by remember { mutableStateOf(false) }
+    var showDataDialog by remember { mutableStateOf(false) }
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
 
     DisposableEffect(collector) {
         onDispose { collector.cancelHold() }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged { areaSize = it }
-            .pointerInteropFilter { event ->
-                if (isComputing) return@pointerInteropFilter true
-                val w = areaSize.width.toFloat().coerceAtLeast(1f)
-                val h = areaSize.height.toFloat().coerceAtLeast(1f)
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        isHolding = true
-                        collector.startHold(event, w, h)
-                        true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        collector.recordMove(event, w, h)
-                        true
-                    }
-                    MotionEvent.ACTION_UP -> {
-                        isHolding = false
-                        val bundle = collector.finishHold(event, w, h)
-                        if (bundle != null) {
-                            onHoldCompleted(bundle)
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Hold-capture touch region kept separate from the bottom privacy link.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onSizeChanged { areaSize = it }
+                .pointerInteropFilter { event ->
+                    if (isComputing || showDataDialog) return@pointerInteropFilter true
+                    val w = areaSize.width.toFloat().coerceAtLeast(1f)
+                    val h = areaSize.height.toFloat().coerceAtLeast(1f)
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            isHolding = true
+                            collector.startHold(event, w, h)
+                            true
                         }
-                        true
+                        MotionEvent.ACTION_MOVE -> {
+                            collector.recordMove(event, w, h)
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            isHolding = false
+                            val bundle = collector.finishHold(event, w, h)
+                            if (bundle != null) {
+                                onHoldCompleted(bundle)
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            isHolding = false
+                            collector.cancelHold()
+                            true
+                        }
+                        else -> isHolding
                     }
-                    MotionEvent.ACTION_CANCEL -> {
-                        isHolding = false
-                        collector.cancelHold()
-                        true
+                }
+                .padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            when {
+                isComputing -> {
+                    ShuffleAnimation()
+                    Text(
+                        text = stringResource(R.string.spreads_hold_settling_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 24.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.spreads_hold_settling_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                isHolding -> {
+                    Text(
+                        text = stringResource(R.string.spreads_hold_active_prompt),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                else -> {
+                    Text(
+                        text = stringResource(R.string.spreads_hold_ready_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = stringResource(R.string.spreads_hold_ready_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                    if (errorMessage != null) {
+                        Text(
+                            text = errorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 16.dp),
+                        )
                     }
-                    else -> isHolding
                 }
             }
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        ShuffleAnimation()
-        Text(
-            text = when {
-                isComputing -> stringResource(R.string.spreads_hold_settling_title)
-                isHolding -> stringResource(R.string.spreads_hold_active_prompt)
-                else -> stringResource(R.string.spreads_hold_ready_title)
-            },
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 24.dp),
-        )
-        Text(
-            text = when {
-                isComputing -> stringResource(R.string.spreads_hold_settling_body)
-                isHolding -> stringResource(R.string.spreads_hold_privacy_note)
-                else -> stringResource(R.string.spreads_hold_ready_body)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        if (errorMessage != null && !isComputing && !isHolding) {
-            Text(
-                text = errorMessage,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 12.dp),
-            )
         }
+
         if (!isHolding && !isComputing) {
-            Text(
-                text = stringResource(R.string.spreads_hold_privacy_note),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 24.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                TextButton(onClick = { showDataDialog = true }) {
+                    Text(
+                        text = stringResource(R.string.spreads_hold_view_data_link),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                    )
+                }
+            }
         }
+    }
+
+    if (showDataDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showDataDialog = false },
+            text = {
+                Text(
+                    text = stringResource(R.string.spreads_hold_data_dialog_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showDataDialog = false }) {
+                    Text(stringResource(R.string.spreads_hold_data_dialog_confirm))
+                }
+            },
+        )
     }
 }
 
 @Composable
-private fun UnrevealedDeckStage(cardCount: Int) {
+private fun UnrevealedDeckStage() {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -471,11 +522,12 @@ private fun UnrevealedDeckStage(cardCount: Int) {
         Text(
             text = stringResource(R.string.spreads_hold_settling_title),
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 24.dp),
         )
         Text(
-            text = stringResource(R.string.spreads_ready_to_reveal, cardCount),
+            text = stringResource(R.string.spreads_hold_settling_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
