@@ -222,7 +222,7 @@ fun ReadingFlowScreen(
                         onContinue = viewModel::startShuffle,
                     )
                     ReadingStage.SHUFFLING -> MeditationHoldStage(
-                        isComputing = state.isComputingShuffle,
+                        isComputing = state.isComputingShuffle || state.stage == ReadingStage.READING,
                         errorMessage = state.error,
                         onHoldCompleted = viewModel::completeMeditationHold,
                     )
