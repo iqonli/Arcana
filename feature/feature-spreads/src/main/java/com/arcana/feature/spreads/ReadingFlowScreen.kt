@@ -241,8 +241,8 @@ fun ReadingFlowScreen(
                         downloads = viewModel.installable.mapNotNull { spec -> modelStates[spec.id]?.let { spec to it } },
                         onCardClick = onCardClick,
                         onRetry = viewModel::requestInterpretation,
-                        onInstall = viewModel.install,
-                        onPause = viewModel.pauseInstall,
+                        onInstall = viewModel::install,
+                        onPause = viewModel::pauseInstall,
                     )
                 }
             }
