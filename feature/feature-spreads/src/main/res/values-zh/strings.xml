@@ -123,4 +123,5 @@
     <string name="spreads_shuffle_failed_retry">洗牌失败：%1$s。请重新长按重试。</string>
     <string name="custom_spread_pool_error_title">抽牌范围无解</string>
     <string name="custom_spread_pool_error_body">当前牌阵中限制到少数类别的位置数量超过了 78 张标准塔罗牌的可用张数，请放宽部分位置的抽牌范围。</string>
+    <string name="spreads_prompt_language">请使用%1$s撰写解读。</string>
 </resources>
