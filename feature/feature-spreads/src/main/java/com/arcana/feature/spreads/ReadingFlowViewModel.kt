@@ -40,6 +40,8 @@ import javax.inject.Inject
 
 enum class ReadingStage { QUESTION, SHUFFLING, READING }
 
+enum class MeditationPhase { READY, HOLDING, SETTLING }
+
 data class ReadingFlowUiState(
     val spread: Spread? = null,
     val deck: DeckArt? = null,
@@ -51,7 +53,7 @@ data class ReadingFlowUiState(
     val tone: InterpretationTone = InterpretationTone.GROUNDED,
     val drawn: List<DrawnCard> = emptyList(),
     val isRevealed: Boolean = false,
-    val isComputingShuffle: Boolean = false,
+    val meditationPhase: MeditationPhase = MeditationPhase.READY,
     val interpretation: String = "",
     val isInterpreting: Boolean = false,
     /** How many times a reading has been asked for here. The page moves to the text each time. */
@@ -111,16 +113,39 @@ class ReadingFlowViewModel @Inject constructor(
 
     fun startShuffle() {
         if (_state.value.spread == null) return
-        change { it.copy(stage = ReadingStage.SHUFFLING, isRevealed = false, isComputingShuffle = false, error = null) }
+        change {
+            it.copy(
+                stage = ReadingStage.SHUFFLING,
+                meditationPhase = MeditationPhase.READY,
+                isRevealed = false,
+                error = null,
+            )
+        }
+    }
+
+    fun onMeditationHoldStarted() {
+        _state.update { current ->
+            if (current.stage == ReadingStage.SHUFFLING && current.meditationPhase == MeditationPhase.READY) {
+                current.copy(meditationPhase = MeditationPhase.HOLDING, error = null)
+            } else current
+        }
+    }
+
+    fun onMeditationHoldCancelled() {
+        _state.update { current ->
+            if (current.stage == ReadingStage.SHUFFLING && current.meditationPhase == MeditationPhase.HOLDING) {
+                current.copy(meditationPhase = MeditationPhase.READY)
+            } else current
+        }
     }
 
     fun completeMeditationHold(bundle: RawHoldCaptureBundle) {
         val current = _state.value
         val spread = current.spread ?: return
-        if (current.isComputingShuffle) return
-        // Claim the shuffle synchronously so repeated callbacks cannot open a gap
-        // before the coroutine is scheduled.
-        _state.update { it.copy(isComputingShuffle = true, error = null) }
+        if (current.stage != ReadingStage.SHUFFLING || current.meditationPhase != MeditationPhase.HOLDING) return
+        // Enter SETTLING synchronously before scheduling work. This is the sole
+        // source of truth for the release-to-result transition.
+        _state.update { it.copy(meditationPhase = MeditationPhase.SETTLING, error = null) }
         viewModelScope.launch {
             try {
                 val questionInput = DrawQuestionInput(
@@ -136,22 +161,27 @@ class ReadingFlowViewModel @Inject constructor(
                     it.copy(
                         drawn = drawn,
                         stage = ReadingStage.READING,
+                        meditationPhase = MeditationPhase.SETTLING,
                         isRevealed = false,
                         error = null,
                     )
                 }
             } catch (e: CancellationException) {
+                _state.update { current ->
+                    if (current.meditationPhase == MeditationPhase.SETTLING) {
+                        current.copy(stage = ReadingStage.SHUFFLING, meditationPhase = MeditationPhase.READY)
+                    } else current
+                }
                 throw e
             } catch (_: Exception) {
                 _state.update {
                     it.copy(
                         stage = ReadingStage.SHUFFLING,
+                        meditationPhase = MeditationPhase.READY,
                         isRevealed = false,
                         error = context.getString(R.string.spreads_shuffle_failed),
                     )
                 }
-            } finally {
-                _state.update { it.copy(isComputingShuffle = false) }
             }
         }
     }
