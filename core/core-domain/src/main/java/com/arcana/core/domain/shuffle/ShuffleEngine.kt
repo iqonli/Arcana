@@ -352,7 +352,7 @@ class SilentFourActsEngine {
         stageObserver?.onStageCompleted(ShuffleStageSnapshot(ShuffleStage.THREE_WAY_CUT, f4, deck.toList()))
 
         // Stage 5: Final Fisher-Yates (deck order is frozen right after this)
-        val f5 = stageFisherYates(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = 12))
+        val f5 = stageFinalFisherYates(deck, rng)
         stageObserver?.onStageCompleted(ShuffleStageSnapshot(ShuffleStage.FISHER_YATES_FINAL, f5, deck.toList()))
 
         val frozenDeck = deck.toList()
@@ -590,6 +590,31 @@ class SilentFourActsEngine {
         }
 
         return evolveOrientations(deck, rng, OrientationEvolutionPolicy(minFlips = 1, maxFlips = minOf(6, n)))
+    }
+
+    private fun stageFinalFisherYates(
+        deck: MutableList<CardState>,
+        rng: Random,
+    ): Int {
+        for (i in deck.lastIndex downTo 1) {
+            val j = rng.nextInt(i + 1)
+            val tmp = deck[i]
+            deck[i] = deck[j]
+            deck[j] = tmp
+        }
+        var flips = 0
+        for (i in deck.indices) {
+            if (rng.nextBoolean()) {
+                deck[i] = flipCard(deck[i])
+                flips++
+            }
+        }
+        if (flips == 0) {
+            val pick = rng.nextInt(deck.size)
+            deck[pick] = flipCard(deck[pick])
+            flips = 1
+        }
+        return flips
     }
 
     private fun evolveOrientations(
