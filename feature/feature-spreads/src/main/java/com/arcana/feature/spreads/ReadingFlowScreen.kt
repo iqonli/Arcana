@@ -7,11 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -209,9 +207,7 @@ fun ReadingFlowScreen(
                 label = "reading-stage",
                 modifier = Modifier.padding(padding).fillMaxSize(),
                 transitionSpec = {
-                    (fadeIn(animationSpec = tween(110, delayMillis = 45)) +
-                        scaleIn(initialScale = 0.92f, animationSpec = tween(110, delayMillis = 45)))
-                        .togetherWith(fadeOut(animationSpec = tween(45)))
+                    EnterTransition.None togetherWith ExitTransition.None
                 },
             ) { contentState ->
                 when (contentState.stage) {
