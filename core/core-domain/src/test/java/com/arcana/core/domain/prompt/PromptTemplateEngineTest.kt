@@ -173,9 +173,10 @@ class PromptTemplateEngineTest {
             PromptTemplateCatalog.defaultEditableTemplate(PromptTemplateId.LOCAL_SYSTEM),
             context,
         )
-        assertTrue(result is RenderResult.Success)
-        assertFalse((result as RenderResult.Success).text.contains("reading in ."))
-        assertFalse(result.text.contains("Write the reading in"))
+        val renderedText = (result as? RenderResult.Success)?.text.orEmpty()
+        assertTrue(renderedText.isNotEmpty())
+        assertFalse(renderedText.contains("reading in ."))
+        assertFalse(renderedText.contains("Write the reading in"))
     }
 
     @Test
