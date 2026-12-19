@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -66,6 +68,7 @@ fun PromptTemplatesScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val focusManager = LocalFocusManager.current
     var selectedGroup by remember { mutableStateOf(PromptTemplateGroup.CLAUDE) }
     val drafts = remember { mutableStateMapOf<PromptTemplateId, String>() }
     var previewTitle by remember { mutableStateOf<String?>(null) }
@@ -102,21 +105,27 @@ fun PromptTemplatesScreen(
             PromptTemplateId.entries.filter { it.group == selectedGroup }
         }
         LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
+            modifier = Modifier.padding(padding).fillMaxSize().pointerInput(focusManager) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val up = waitForUpOrCancellation()
+                    if (up != null && !down.isConsumed && !up.isConsumed) focusManager.clearFocus()
+                }
+            },
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 val groups = listOf(
-                    PromptTemplateGroup.CLAUDE to stringResource(R.string.prompt_tpl_group_claude),
-                    PromptTemplateGroup.LOCAL to stringResource(R.string.prompt_tpl_group_local),
                     PromptTemplateGroup.EXPORT to stringResource(R.string.prompt_tpl_group_export),
+                    PromptTemplateGroup.LOCAL to stringResource(R.string.prompt_tpl_group_local),
+                    PromptTemplateGroup.CLAUDE to stringResource(R.string.prompt_tpl_group_claude),
                 )
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     groups.forEachIndexed { index, (group, label) ->
                         SegmentedButton(
                             selected = selectedGroup == group,
-                            onClick = { selectedGroup = group },
+                            onClick = { focusManager.clearFocus(); selectedGroup = group },
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = groups.size),
                         ) {
                             Text(label)
@@ -125,16 +134,6 @@ fun PromptTemplatesScreen(
                 }
             }
 
-            if (selectedGroup == PromptTemplateGroup.LOCAL) {
-                item {
-                    Text(
-                        text = stringResource(R.string.prompt_tpl_local_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                }
-            }
 
             items(groupIds, key = { it.name }) { id ->
                 val title = stringResource(templateTitleRes(id))
@@ -215,6 +214,7 @@ private fun TemplateEditorCard(
         PromptTemplateCatalog.validateTemplate(id, field.text)
     }
     val variables = remember(id) { PromptTemplateCatalog.variablesFor(id) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val customized = savedValue.isNotBlank()
     val dirty = field.text != savedValue
 
@@ -279,8 +279,8 @@ private fun TemplateEditorCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 variables.forEach { spec ->
                     val chipLabel = if (chinese) {
@@ -290,6 +290,7 @@ private fun TemplateEditorCard(
                     }
                     Surface(
                         onClick = {
+                            focusManager.clearFocus()
                             val current = field.text
                             val start = field.selection.min.coerceIn(0, current.length)
                             val end = field.selection.max.coerceIn(0, current.length)
@@ -305,7 +306,7 @@ private fun TemplateEditorCard(
                             text = chipLabel,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                         )
                     }
                 }
@@ -318,6 +319,7 @@ private fun TemplateEditorCard(
             ) {
                 TextButton(
                     onClick = {
+                        focusManager.clearFocus()
                         val def = PromptTemplateCatalog.defaultEditableTemplate(id)
                         field = TextFieldValue(def, TextRange(def.length))
                         onDraftChange(def)
@@ -325,11 +327,11 @@ private fun TemplateEditorCard(
                 ) {
                     Text(stringResource(R.string.prompt_tpl_load_default))
                 }
-                TextButton(onClick = { onPreview(field.text) }) {
+                TextButton(onClick = { focusManager.clearFocus(); onPreview(field.text) }) {
                     Text(stringResource(R.string.prompt_tpl_preview))
                 }
                 Button(
-                    onClick = { onSave(field.text) },
+                    onClick = { focusManager.clearFocus(); onSave(field.text) },
                     enabled = validation.isValid && dirty,
                 ) {
                     Text(stringResource(R.string.prompt_tpl_save))
