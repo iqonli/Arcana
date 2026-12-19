@@ -441,7 +441,7 @@ private fun MeditationHoldStage(
         )
         if (errorMessage != null && !isComputing && !isHolding) {
             Text(
-                text = stringResource(R.string.spreads_shuffle_failed_retry, errorMessage),
+                text = errorMessage,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,

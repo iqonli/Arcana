@@ -140,12 +140,12 @@ class ReadingFlowViewModel @Inject constructor(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _state.update {
                     it.copy(
                         stage = ReadingStage.SHUFFLING,
                         isRevealed = false,
-                        error = e.message ?: context.getString(R.string.spreads_shuffle_failed),
+                        error = context.getString(R.string.spreads_shuffle_failed),
                     )
                 }
             } finally {

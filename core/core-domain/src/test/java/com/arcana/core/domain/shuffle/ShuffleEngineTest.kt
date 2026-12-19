@@ -177,4 +177,37 @@ class ShuffleEngineTest {
         assertEquals(0.toByte(), session.seed[0])
         assertEquals(1.toByte(), session.seed[1])
     }
+
+    @Test
+    fun sameSeedProducesIdenticalDeckAndAssignments() {
+        val initial = TarotDeckFactory.createInitialDeck(buildCanonical78Cards())
+        val positions = (1..5).map { Position(it, "P$it", "", PositionCoords(0.5f, 0.5f)) }
+        val seed = ByteArray(64) { i -> (i * 19 + 5).toByte() }
+        val engine = SilentFourActsEngine()
+
+        val first = engine.shuffleAndAssign(initial, DrawSession(seed), positions, onlyUpright = false)
+        val second = engine.shuffleAndAssign(initial, DrawSession(seed), positions, onlyUpright = false)
+
+        assertEquals(first.finalDeck, second.finalDeck)
+        assertEquals(first.assignments, second.assignments)
+    }
+
+    @Test
+    fun seventyEightSlotMixedPoolStressTestCompletesWithAllUniqueCards() {
+        val initial = TarotDeckFactory.createInitialDeck(buildCanonical78Cards())
+        val positions = buildList {
+            // 10 Major-only, 10 Wands-only, 10 Cups-only, 10 Swords-only, 10 Pentacles-only, 28 All
+            for (i in 1..10) add(Position(i, "M$i", "", PositionCoords(0.5f, 0.5f), setOf(CardCategory.MAJOR)))
+            for (i in 11..20) add(Position(i, "W$i", "", PositionCoords(0.5f, 0.5f), setOf(CardCategory.WANDS)))
+            for (i in 21..30) add(Position(i, "C$i", "", PositionCoords(0.5f, 0.5f), setOf(CardCategory.CUPS)))
+            for (i in 31..40) add(Position(i, "S$i", "", PositionCoords(0.5f, 0.5f), setOf(CardCategory.SWORDS)))
+            for (i in 41..50) add(Position(i, "P$i", "", PositionCoords(0.5f, 0.5f), setOf(CardCategory.PENTACLES)))
+            for (i in 51..78) add(Position(i, "A$i", "", PositionCoords(0.5f, 0.5f), CardCategory.ALL))
+        }
+        val seed = ByteArray(64) { i -> (i * 23 + 7).toByte() }
+        val result = SilentFourActsEngine().shuffleAndAssign(initial, DrawSession(seed), positions, onlyUpright = false)
+
+        assertEquals(78, result.assignments.size)
+        assertEquals((1..78).toSet(), result.assignments.map { it.card.identity.id }.toSet())
+    }
 }

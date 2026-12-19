@@ -67,20 +67,24 @@ data class DrawSeedInput(
  * Rolling 60-second bounded ring buffer preserving the most recent entries
  * and tracking how many older entries were evicted.
  */
-private class RollingRingBuffer<T>(
+internal class RollingRingBuffer<T>(
     private val maxCapacity: Int,
     private val maxWindowNanos: Long,
     private val timestampOf: (T) -> Long,
 ) {
     private val deque = ArrayDeque<T>(minOf(maxCapacity, 256))
-    var droppedCount: Int = 0
+    var expiredCount: Int = 0
         private set
+    var capacityEvictedCount: Int = 0
+        private set
+    val droppedCount: Int
+        get() = expiredCount + capacityEvictedCount
 
     fun add(item: T, nowNano: Long) {
         evictExpired(nowNano)
         while (deque.size >= maxCapacity) {
             deque.removeFirst()
-            droppedCount++
+            capacityEvictedCount++
         }
         deque.addLast(item)
     }
@@ -92,14 +96,15 @@ private class RollingRingBuffer<T>(
 
     fun clear() {
         deque.clear()
-        droppedCount = 0
+        expiredCount = 0
+        capacityEvictedCount = 0
     }
 
     private fun evictExpired(nowNano: Long) {
         val cutoff = nowNano - maxWindowNanos
         while (deque.isNotEmpty() && timestampOf(deque.first()) < cutoff) {
             deque.removeFirst()
-            droppedCount++
+            expiredCount++
         }
     }
 }
@@ -236,14 +241,16 @@ class MeditationSeedCollector(context: Context) : SensorEventListener {
         val pointerCount = event.pointerCount
 
         val historySize = event.historySize
+        val currentEventTimeMs = event.eventTime
         for (h in 0 until historySize) {
             val hTimeMs = event.getHistoricalEventTime(h)
+            val sampleNano = nowNano - (currentEventTimeMs - hTimeMs).coerceAtLeast(0L) * 1_000_000L
             for (p in 0 until pointerCount) {
                 touchBuffer.add(
                     TouchSampleRecord(
                         action = action,
                         eventTimeMs = hTimeMs,
-                        elapsedRealtimeNanos = nowNano,
+                        elapsedRealtimeNanos = sampleNano,
                         pointerIndex = p,
                         pointerId = event.getPointerId(p),
                         xPercent = event.getHistoricalX(p, h) / safeW,

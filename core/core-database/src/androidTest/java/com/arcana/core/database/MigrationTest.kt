@@ -70,6 +70,26 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun a_journal_from_v4_migrates_to_v5_with_null_allowed_categories() {
+        helper.createDatabase(NAME, 4).use { db ->
+            db.execSQL(reading)
+            db.execSQL(card)
+            db.execSQL("INSERT INTO custom_spreads (id, name, description, createdAtEpochMs) VALUES ('custom_1', 'Mine', 'A spread of my own.', 1700000000000)")
+            db.execSQL(
+                "INSERT INTO custom_spread_positions (spreadId, positionIndex, label, meaning, x, y, rotationDegrees) " +
+                    "VALUES ('custom_1', 1, 'Here', 'Where I stand.', 0.5, 0.5, 0)",
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 5, true, *Migrations.ALL).use { db ->
+            db.query("SELECT label, allowedCategories FROM custom_spread_positions WHERE spreadId = 'custom_1'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Here", c.getString(0))
+                assertTrue(c.isNull(1))
+            }
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }
