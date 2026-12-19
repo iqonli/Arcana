@@ -123,8 +123,8 @@ class ReadingScriptTest {
     fun `an English language instruction keeps the English grammar`() {
         val script = ReadingScript.of(three, language = "English")
         assertTrue(script.system.contains("Write the reading in English."))
-        assertTrue(script.turns[0].grammar.contains("\\"You\\""))
-        assertFalse(script.turns[0].grammar.contains("\\"你\\""))
+        assertTrue(script.turns[0].grammar.contains("\"You\""))
+        assertFalse(script.turns[0].grammar.contains("\"你\""))
     }
 
     @Test
