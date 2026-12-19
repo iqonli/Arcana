@@ -186,7 +186,7 @@
     <string name="prompt_tpl_local_system_title">System Prompt</string>
     <string name="prompt_tpl_local_system_hint">本地模型的系统指令。</string>
     <string name="prompt_tpl_local_card_title">单张牌 Prompt</string>
-    <string name="prompt_tpl_local_card_hint">每张牌回合的提示词正文（GBNF 与 recap 保持不变）。</string>
+    <string name="prompt_tpl_local_card_hint">每张牌回合的提示词正文。</string>
     <string name="prompt_tpl_local_summary_title">总结 Prompt</string>
     <string name="prompt_tpl_local_summary_hint">多张牌牌阵最后总结回合的提示词正文。</string>
     <string name="prompt_tpl_export_title">生成提示词按钮</string>
