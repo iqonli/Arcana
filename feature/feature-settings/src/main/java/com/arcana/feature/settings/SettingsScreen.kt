@@ -522,7 +522,7 @@ private fun ClaudeSettings(key: String, model: String, onSaveKey: (String) -> Un
             trailingIcon = {
                 IconButton(onClick = { keyVisible = !keyVisible }) {
                     Icon(
-                        imageVector = if (keyVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        imageVector = if (keyVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                         contentDescription = stringResource(if (keyVisible) R.string.settings_key_hide else R.string.settings_key_show),
                     )
                 }
