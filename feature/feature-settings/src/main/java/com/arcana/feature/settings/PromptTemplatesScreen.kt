@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -154,7 +155,7 @@ fun PromptTemplatesScreen(
                         viewModel.save(id, it, savedMsg)
                     },
                     onPreview = { draft ->
-                        val effective = draft.ifBlank { PromptTemplateCatalog.defaultEditableTemplate(id) }
+                        val effective = draft.ifBlank { PromptTemplateCatalog.defaultEditableTemplate(id, chinese) }
                         val sample = PromptTemplateCatalog.sampleContext(chinese)
                         val rendered = PromptTemplateEngine.render(effective, sample)
                         previewTitle = title
@@ -185,6 +186,8 @@ fun PromptTemplatesScreen(
             },
             confirmButton = {
                 TextButton(
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     onClick = {
                         previewTitle = null
                         previewText = null
@@ -283,7 +286,7 @@ private fun TemplateEditorCard(
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 variables.forEach { spec ->
                     val chipLabel = if (chinese) {
@@ -309,7 +312,7 @@ private fun TemplateEditorCard(
                             text = chipLabel,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 1.dp),
                         )
                     }
                 }
@@ -321,19 +324,27 @@ private fun TemplateEditorCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 TextButton(
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     onClick = {
                         focusManager.clearFocus()
-                        val def = PromptTemplateCatalog.defaultEditableTemplate(id)
+                        val def = PromptTemplateCatalog.defaultEditableTemplate(id, chinese)
                         field = TextFieldValue(def, TextRange(def.length))
                         onDraftChange(def)
                     },
                 ) {
                     Text(stringResource(R.string.prompt_tpl_load_default))
                 }
-                TextButton(onClick = { focusManager.clearFocus(); onPreview(field.text) }) {
+                TextButton(
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    onClick = { focusManager.clearFocus(); onPreview(field.text) },
+                ) {
                     Text(stringResource(R.string.prompt_tpl_preview))
                 }
                 Button(
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     onClick = { focusManager.clearFocus(); onSave(field.text) },
                     enabled = validation.isValid && dirty,
                 ) {

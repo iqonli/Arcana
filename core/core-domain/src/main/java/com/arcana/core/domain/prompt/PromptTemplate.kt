@@ -364,6 +364,8 @@ object PromptTemplateCatalog {
         "keywords",
         "heading",
         "card_brief",
+        "upright_meaning", "reversed_meaning", "card_description", "element", "astrology",
+        "numerology", "arcana_type", "arcana_number", "suit", "rank",
     )
 
     private val positionItemVars = setOf(
@@ -380,6 +382,8 @@ object PromptTemplateCatalog {
         "position_label",
         "position_meaning",
         "keywords",
+        "upright_meaning", "reversed_meaning", "card_description", "element", "astrology",
+        "numerology", "arcana_type", "arcana_number", "suit", "rank",
     )
 
     fun variablesFor(id: PromptTemplateId): List<PromptVariableSpec> = when (id) {
@@ -393,17 +397,41 @@ object PromptTemplateCatalog {
             PromptVariableSpec("{{question}}", "问题", "Question"),
             PromptVariableSpec("{{#if has_question}}...{{else}}...{{/if}}", "问题条件", "If question"),
             PromptVariableSpec("{{spread_name}}", "牌阵名称", "Spread"),
+            PromptVariableSpec("{{spread_description}}", "牌阵描述", "Spread description"),
+            PromptVariableSpec("{{spread_layout}}", "牌阵布局", "Spread layout"),
+            PromptVariableSpec("{{spread_difficulty}}", "牌阵难度", "Spread difficulty"),
+            PromptVariableSpec("{{spread_card_count}}", "牌阵牌数", "Spread card count"),
             PromptVariableSpec("{{card_count}}", "牌数", "Card count"),
             PromptVariableSpec("{{cards_text}}", "完整牌面文本", "Cards text"),
             PromptVariableSpec(
                 """{{#each cards}}
 {{card_brief}}
 Heading to use: {{heading}}
+Upright meaning: {{upright_meaning}}
+Reversed meaning: {{reversed_meaning}}
+Description: {{card_description}}
+Element: {{element}}
+Astrology: {{astrology}}
+Numerology: {{numerology}}
+Arcana type: {{arcana_type}}
+Arcana number: {{arcana_number}}
+Suit: {{suit}}
+Rank: {{rank}}
 
 {{/each}}""",
                 "遍历牌面",
                 "Each card",
             ),
+            PromptVariableSpec("{{#each cards}}{{upright_meaning}}{{/each}}", "正位牌义（逐张）", "Upright meaning (each card)"),
+            PromptVariableSpec("{{#each cards}}{{reversed_meaning}}{{/each}}", "逆位牌义（逐张）", "Reversed meaning (each card)"),
+            PromptVariableSpec("{{#each cards}}{{card_description}}{{/each}}", "图像描述（逐张）", "Card description (each card)"),
+            PromptVariableSpec("{{#each cards}}{{element}}{{/each}}", "对应元素（逐张）", "Element (each card)"),
+            PromptVariableSpec("{{#each cards}}{{astrology}}{{/each}}", "占星（逐张）", "Astrology (each card)"),
+            PromptVariableSpec("{{#each cards}}{{numerology}}{{/each}}", "数字象征（逐张）", "Numerology (each card)"),
+            PromptVariableSpec("{{#each cards}}{{arcana_type}}{{/each}}", "牌组类型（逐张）", "Arcana type (each card)"),
+            PromptVariableSpec("{{#each cards}}{{arcana_number}}{{/each}}", "牌组数字（逐张）", "Arcana number (each card)"),
+            PromptVariableSpec("{{#each cards}}{{suit}}{{/each}}", "花色（逐张）", "Suit (each card)"),
+            PromptVariableSpec("{{#each cards}}{{rank}}{{/each}}", "牌阶（逐张）", "Rank (each card)"),
         )
         PromptTemplateId.LOCAL_SYSTEM -> listOf(
             PromptVariableSpec("{{tone}}", "风格名称", "Tone"),
@@ -420,6 +448,20 @@ Heading to use: {{heading}}
             PromptVariableSpec("{{position_meaning}}", "位置释义", "Meaning"),
             PromptVariableSpec("{{keywords}}", "关键词", "Keywords"),
             PromptVariableSpec("{{card_brief}}", "单牌描述", "Card brief"),
+            PromptVariableSpec("{{upright_meaning}}", "正位牌义", "Upright meaning"),
+            PromptVariableSpec("{{reversed_meaning}}", "逆位牌义", "Reversed meaning"),
+            PromptVariableSpec("{{card_description}}", "图像描述", "Card description"),
+            PromptVariableSpec("{{element}}", "对应元素", "Element"),
+            PromptVariableSpec("{{astrology}}", "占星", "Astrology"),
+            PromptVariableSpec("{{numerology}}", "数字象征", "Numerology"),
+            PromptVariableSpec("{{arcana_type}}", "牌组类型", "Arcana type"),
+            PromptVariableSpec("{{arcana_number}}", "牌组数字", "Arcana number"),
+            PromptVariableSpec("{{suit}}", "花色", "Suit"),
+            PromptVariableSpec("{{rank}}", "牌阶", "Rank"),
+            PromptVariableSpec("{{spread_description}}", "牌阵描述", "Spread description"),
+            PromptVariableSpec("{{spread_layout}}", "牌阵布局", "Spread layout"),
+            PromptVariableSpec("{{spread_difficulty}}", "牌阵难度", "Spread difficulty"),
+            PromptVariableSpec("{{spread_card_count}}", "牌阵牌数", "Spread card count"),
             PromptVariableSpec("{{sentence_count}}", "句数", "Sentences"),
             PromptVariableSpec("{{question}}", "问题", "Question"),
             PromptVariableSpec("{{#if has_question}}...{{else}}...{{/if}}", "问题条件", "If question"),
@@ -427,11 +469,19 @@ Heading to use: {{heading}}
         PromptTemplateId.LOCAL_SUMMARY -> listOf(
             PromptVariableSpec("{{total}}", "总牌数", "Total"),
             PromptVariableSpec("{{spread_name}}", "牌阵名称", "Spread"),
+            PromptVariableSpec("{{spread_description}}", "牌阵描述", "Spread description"),
+            PromptVariableSpec("{{spread_layout}}", "牌阵布局", "Spread layout"),
+            PromptVariableSpec("{{spread_difficulty}}", "牌阵难度", "Spread difficulty"),
+            PromptVariableSpec("{{spread_card_count}}", "牌阵牌数", "Spread card count"),
             PromptVariableSpec("{{question}}", "问题", "Question"),
             PromptVariableSpec("{{#if has_question}}...{{else}}...{{/if}}", "问题条件", "If question"),
         )
         PromptTemplateId.EXPORT_PROMPT -> listOf(
             PromptVariableSpec("{{spread_name}}", "牌阵名称", "Spread"),
+            PromptVariableSpec("{{spread_description}}", "牌阵描述", "Spread description"),
+            PromptVariableSpec("{{spread_layout}}", "牌阵布局", "Spread layout"),
+            PromptVariableSpec("{{spread_difficulty}}", "牌阵难度", "Spread difficulty"),
+            PromptVariableSpec("{{spread_card_count}}", "牌阵牌数", "Spread card count"),
             PromptVariableSpec("{{positions_text}}", "位置列表", "Positions text"),
             PromptVariableSpec("{{question}}", "问题", "Question"),
             PromptVariableSpec("{{#if has_question}}...{{/if}}", "问题条件", "If question"),
@@ -442,10 +492,30 @@ Heading to use: {{heading}}
                 """{{#each cards}}
 {{number}}. {{position_label}}: {{card_name}} ({{orientation}})
 Keywords: {{keywords}}
+Upright meaning: {{upright_meaning}}
+Reversed meaning: {{reversed_meaning}}
+Description: {{card_description}}
+Element: {{element}}
+Astrology: {{astrology}}
+Numerology: {{numerology}}
+Arcana type: {{arcana_type}}
+Arcana number: {{arcana_number}}
+Suit: {{suit}}
+Rank: {{rank}}
 {{/each}}""",
                 "遍历牌面",
                 "Each card",
             ),
+            PromptVariableSpec("{{#each cards}}{{upright_meaning}}{{/each}}", "正位牌义（逐张）", "Upright meaning (each card)"),
+            PromptVariableSpec("{{#each cards}}{{reversed_meaning}}{{/each}}", "逆位牌义（逐张）", "Reversed meaning (each card)"),
+            PromptVariableSpec("{{#each cards}}{{card_description}}{{/each}}", "图像描述（逐张）", "Card description (each card)"),
+            PromptVariableSpec("{{#each cards}}{{element}}{{/each}}", "对应元素（逐张）", "Element (each card)"),
+            PromptVariableSpec("{{#each cards}}{{astrology}}{{/each}}", "占星（逐张）", "Astrology (each card)"),
+            PromptVariableSpec("{{#each cards}}{{numerology}}{{/each}}", "数字象征（逐张）", "Numerology (each card)"),
+            PromptVariableSpec("{{#each cards}}{{arcana_type}}{{/each}}", "牌组类型（逐张）", "Arcana type (each card)"),
+            PromptVariableSpec("{{#each cards}}{{arcana_number}}{{/each}}", "牌组数字（逐张）", "Arcana number (each card)"),
+            PromptVariableSpec("{{#each cards}}{{suit}}{{/each}}", "花色（逐张）", "Suit (each card)"),
+            PromptVariableSpec("{{#each cards}}{{rank}}{{/each}}", "牌阶（逐张）", "Rank (each card)"),
             PromptVariableSpec(
                 """{{#each positions}}
 {{index}}. {{position_label}}: {{position_meaning}}
@@ -458,16 +528,20 @@ Keywords: {{keywords}}
 
     fun allowedVariablesFor(id: PromptTemplateId): Set<String> = when (id) {
         PromptTemplateId.CLAUDE_SYSTEM -> setOf("tone", "tone_hint", "language", "summary_heading")
-        PromptTemplateId.CLAUDE_USER -> setOf("question", "has_question", "spread_name", "card_count", "cards_text")
+        PromptTemplateId.CLAUDE_USER -> setOf("question", "has_question", "spread_name", "spread_description", "spread_layout", "spread_difficulty", "spread_card_count", "card_count", "cards_text")
         PromptTemplateId.LOCAL_SYSTEM -> setOf("tone", "tone_hint", "language", "has_language")
         PromptTemplateId.LOCAL_CARD -> setOf(
             "number", "total", "card_name", "orientation", "position_label",
-            "position_meaning", "keywords", "card_brief", "sentence_count",
+            "position_meaning", "keywords", "card_brief", "upright_meaning", "reversed_meaning",
+            "card_description", "element", "astrology", "numerology", "arcana_type", "arcana_number",
+            "suit", "rank", "spread_description", "spread_layout", "spread_difficulty",
+            "spread_card_count", "sentence_count",
             "question", "has_question",
         )
-        PromptTemplateId.LOCAL_SUMMARY -> setOf("total", "spread_name", "question", "has_question")
+        PromptTemplateId.LOCAL_SUMMARY -> setOf("total", "spread_name", "spread_description", "spread_layout", "spread_difficulty", "spread_card_count", "question", "has_question")
         PromptTemplateId.EXPORT_PROMPT -> setOf(
-            "spread_name", "positions_text", "question", "has_question", "tone", "language", "cards_text",
+            "spread_name", "spread_description", "spread_layout", "spread_difficulty", "spread_card_count",
+            "positions_text", "question", "has_question", "tone", "language", "cards_text",
         )
     }
 
@@ -488,7 +562,109 @@ Keywords: {{keywords}}
      * Used ONLY when the user loads the default into the editor; runtime keeps calling
      * the original builders directly when DataStore is blank.
      */
-    fun defaultEditableTemplate(id: PromptTemplateId): String = when (id) {
+    fun defaultEditableTemplate(id: PromptTemplateId, chinese: Boolean = false): String = if (chinese) when (id) {
+        PromptTemplateId.CLAUDE_SYSTEM -> """
+            {{tone_hint}}
+
+            请严格按照以下 Markdown 格式解读：
+
+            按给定顺序为每张牌写一个小节，使用对应标题，每张牌写 2 至 3 句话，并结合它在牌阵中的位置解释牌义。
+
+            最后以“{{summary_heading}}”为标题写 2 至 4 句话，总结所有牌共同表达的内容。如果求牌者提出了问题，请在此直接回答。
+
+            覆盖所有抽出的牌，不得添加未抽出的牌。不要写开场白或结束语。
+
+            使用 {{language}} 作答。
+        """.trimIndent()
+        PromptTemplateId.CLAUDE_USER -> """
+            {{#if has_question}}求牌者的问题：“{{question}}”{{else}}求牌者没有提出具体问题，只想了解目前的情况。{{/if}}
+            牌阵：{{spread_name}}
+            牌阵描述：{{spread_description}}
+            牌阵布局：{{spread_layout}}
+            牌阵难度：{{spread_difficulty}}
+            牌阵牌数：{{spread_card_count}}
+
+            {{#each cards}}{{card_brief}}
+            使用此标题：{{heading}}
+            正位牌义：{{upright_meaning}}
+            逆位牌义：{{reversed_meaning}}
+            图像描述：{{card_description}}
+            对应元素：{{element}}
+            占星：{{astrology}}
+            数字象征：{{numerology}}
+            牌组类型：{{arcana_type}}
+            牌组数字：{{arcana_number}}
+            花色：{{suit}}
+            牌阶：{{rank}}
+
+            {{/each}}
+        """.trimIndent()
+        PromptTemplateId.LOCAL_SYSTEM -> """
+            {{tone_hint}} 不要使用列表或标题。{{#if has_language}}请使用 {{language}} 进行解读。{{/if}}
+        """.trimIndent()
+        PromptTemplateId.LOCAL_CARD -> """
+            {{card_brief}}
+
+            正位牌义：{{upright_meaning}}
+            逆位牌义：{{reversed_meaning}}
+            图像描述：{{card_description}}
+            对应元素：{{element}}
+            占星：{{astrology}}
+            数字象征：{{numerology}}
+            牌组类型：{{arcana_type}}
+            牌组数字：{{arcana_number}}
+            花色：{{suit}}
+            牌阶：{{rank}}
+            牌阵描述：{{spread_description}}
+            牌阵布局：{{spread_layout}}
+            牌阵难度：{{spread_difficulty}}
+            牌阵牌数：{{spread_card_count}}
+
+            请面向求牌者写 {{sentence_count}} 句话，说明这张牌对{{#if has_question}}其问题{{else}}其当下生活{{/if}}的启示。
+        """.trimIndent()
+        PromptTemplateId.LOCAL_SUMMARY -> """
+            这是最后一张牌。请用 2 至 4 句话将全部 {{total}} 张牌联系起来，{{#if has_question}}并直接回答求牌者的问题。{{else}}并说明值得带入接下来生活的启示。{{/if}}
+            牌阵：{{spread_name}}
+            牌阵描述：{{spread_description}}
+            牌阵布局：{{spread_layout}}
+            牌阵难度：{{spread_difficulty}}
+            牌阵牌数：{{spread_card_count}}
+        """.trimIndent()
+        PromptTemplateId.EXPORT_PROMPT -> """
+            你是一位经验丰富的塔罗解读者。请解读以下抽出的牌。
+
+            牌阵：{{spread_name}}
+            牌阵描述：{{spread_description}}
+            牌阵布局：{{spread_layout}}
+            牌阵难度：{{spread_difficulty}}
+            牌阵牌数：{{spread_card_count}}
+            {{positions_text}}
+
+            {{#if has_question}}问题：{{question}}
+            {{/if}}风格：{{tone}}
+            使用 {{language}} 作答。
+
+            抽出的牌：
+            {{cards_text}}
+
+            牌面补充信息：
+            {{#each cards}}
+            {{number}}. {{position_label}}：{{card_name}}（{{orientation}}）
+            正位牌义：{{upright_meaning}}
+            逆位牌义：{{reversed_meaning}}
+            图像描述：{{card_description}}
+            对应元素：{{element}}
+            占星：{{astrology}}
+            数字象征：{{numerology}}
+            牌组类型：{{arcana_type}}
+            牌组数字：{{arcana_number}}
+            花色：{{suit}}
+            牌阶：{{rank}}
+            {{/each}}
+
+            每张牌写一个小节（2 至 3 句话），最后写一段简短总结。不得添加未抽出的牌。
+        """.trimIndent()
+    } else when (id) {
         PromptTemplateId.CLAUDE_SYSTEM -> """
             {{tone_hint}}
 
@@ -505,10 +681,24 @@ Keywords: {{keywords}}
 
         PromptTemplateId.CLAUDE_USER -> """
             {{#if has_question}}The reader asks: "{{question}}"{{else}}The reader has no particular question. They want to know where things stand right now.{{/if}}
-            Spread: {{spread_name}}.
+            Spread: {{spread_name}}
+            Description: {{spread_description}}
+            Layout: {{spread_layout}}
+            Difficulty: {{spread_difficulty}}
+            Card count: {{spread_card_count}}
 
             {{#each cards}}{{card_brief}}
             Heading to use: {{heading}}
+            Upright meaning: {{upright_meaning}}
+            Reversed meaning: {{reversed_meaning}}
+            Card description: {{card_description}}
+            Element: {{element}}
+            Astrology: {{astrology}}
+            Numerology: {{numerology}}
+            Arcana type: {{arcana_type}}
+            Arcana number: {{arcana_number}}
+            Suit: {{suit}}
+            Rank: {{rank}}
 
             {{/each}}
         """.trimIndent()
@@ -520,17 +710,41 @@ Keywords: {{keywords}}
         PromptTemplateId.LOCAL_CARD -> """
             {{card_brief}}
 
+            Upright meaning: {{upright_meaning}}
+            Reversed meaning: {{reversed_meaning}}
+            Card description: {{card_description}}
+            Element: {{element}}
+            Astrology: {{astrology}}
+            Numerology: {{numerology}}
+            Arcana type: {{arcana_type}}
+            Arcana number: {{arcana_number}}
+            Suit: {{suit}}
+            Rank: {{rank}}
+            Spread description: {{spread_description}}
+            Spread layout: {{spread_layout}}
+            Spread difficulty: {{spread_difficulty}}
+            Spread card count: {{spread_card_count}}
+
             Write {{sentence_count}} sentences to the reader about what this card says {{#if has_question}}about their question.{{else}}about their life right now.{{/if}}
         """.trimIndent()
 
         PromptTemplateId.LOCAL_SUMMARY -> """
             That was the last card. Write 2 to 4 sentences to the reader that tie all {{total}} cards together {{#if has_question}}and answer their question plainly.{{else}}and say what to carry forward.{{/if}}
+            Spread: {{spread_name}}
+            Description: {{spread_description}}
+            Layout: {{spread_layout}}
+            Difficulty: {{spread_difficulty}}
+            Card count: {{spread_card_count}}
         """.trimIndent()
 
         PromptTemplateId.EXPORT_PROMPT -> """
             You are an experienced tarot reader. Write a reading for the cards below.
 
             Spread: {{spread_name}}
+            Description: {{spread_description}}
+            Layout: {{spread_layout}}
+            Difficulty: {{spread_difficulty}}
+            Card count: {{spread_card_count}}
             {{positions_text}}
 
             {{#if has_question}}Question: {{question}}
@@ -539,6 +753,21 @@ Keywords: {{keywords}}
 
             Drawn cards:
             {{cards_text}}
+
+            Additional card information:
+            {{#each cards}}
+            {{number}}. {{position_label}}: {{card_name}} ({{orientation}})
+            Upright meaning: {{upright_meaning}}
+            Reversed meaning: {{reversed_meaning}}
+            Card description: {{card_description}}
+            Element: {{element}}
+            Astrology: {{astrology}}
+            Numerology: {{numerology}}
+            Arcana type: {{arcana_type}}
+            Arcana number: {{arcana_number}}
+            Suit: {{suit}}
+            Rank: {{rank}}
+            {{/each}}
 
             Write one section per card (2-3 sentences), then a short summary. Do not add cards that were not drawn.
         """.trimIndent()
@@ -553,9 +782,19 @@ Keywords: {{keywords}}
                 "position_label" to PromptValue.Text(if (chinese) "现状" else "Present"),
                 "position_meaning" to PromptValue.Text(if (chinese) "你此刻所处的位置" else "where you stand right now"),
                 "keywords" to PromptValue.Text(if (chinese) "开始, 信任, 自由" else "beginnings, trust, freedom"),
+                "upright_meaning" to PromptValue.Text(if (chinese) "新的开始、信任直觉，勇敢迈出第一步。" else "New beginnings, trust your instincts, and take the first step."),
+                "reversed_meaning" to PromptValue.Text(if (chinese) "鲁莽、准备不足，或忽视现实风险。" else "Recklessness, poor preparation, or ignoring real risks."),
+                "card_description" to PromptValue.Text(if (chinese) "一位年轻旅人站在悬崖边，身旁有一只小白狗。" else "A young traveler stands near a cliff with a small white dog."),
+                "element" to PromptValue.Text(if (chinese) "风" else "Air"),
+                "astrology" to PromptValue.Text(if (chinese) "天王星" else "Uranus"),
+                "numerology" to PromptValue.Text(if (chinese) "0：无限潜能" else "0: unlimited potential"),
+                "arcana_type" to PromptValue.Text(if (chinese) "大阿卡纳" else "Major Arcana"),
+                "arcana_number" to PromptValue.Text("0"),
+                "suit" to PromptValue.Text(if (chinese) "无" else "None"),
+                "rank" to PromptValue.Text(if (chinese) "无" else "None"),
                 "heading" to PromptValue.Text(if (chinese) "### 1. 现状：愚者" else "### 1. Present: The Fool"),
                 "card_brief" to PromptValue.Text(
-                    if (chinese) "第 1 张（共 2 张），位置「现状」（你此刻所处的位置）。牌面：愚者。关键词：开始, 信任, 自由。"
+                    if (chinese) "第 1 张（共 2 张）位于「现状」。\n牌面：愚者。关键词：开始、信任、自由。"
                     else "Card 1 of 2 fell in the place called \"Present\" (where you stand right now).\nThe card is The Fool. It means: beginnings, trust, freedom.",
                 ),
             ),
@@ -566,9 +805,19 @@ Keywords: {{keywords}}
                 "position_label" to PromptValue.Text(if (chinese) "建议" else "Advice"),
                 "position_meaning" to PromptValue.Text(if (chinese) "下一步值得关注的方向" else "what to carry forward"),
                 "keywords" to PromptValue.Text(if (chinese) "迟疑, 过度期待, 暂停" else "delay, dimmed joy, pause"),
+                "upright_meaning" to PromptValue.Text(if (chinese) "乐观、活力、成功与清晰。" else "Optimism, vitality, success, and clarity."),
+                "reversed_meaning" to PromptValue.Text(if (chinese) "喜悦受阻、过度期待，或暂时缺乏信心。" else "Dimmed joy, unrealistic expectations, or temporary self-doubt."),
+                "card_description" to PromptValue.Text(if (chinese) "明亮的太阳照耀着骑在白马上的孩子。" else "A bright sun shines over a child riding a white horse."),
+                "element" to PromptValue.Text(if (chinese) "火" else "Fire"),
+                "astrology" to PromptValue.Text(if (chinese) "太阳" else "Sun"),
+                "numerology" to PromptValue.Text(if (chinese) "19：圆满与成功" else "19: fulfillment and success"),
+                "arcana_type" to PromptValue.Text(if (chinese) "大阿卡纳" else "Major Arcana"),
+                "arcana_number" to PromptValue.Text("19"),
+                "suit" to PromptValue.Text(if (chinese) "无" else "None"),
+                "rank" to PromptValue.Text(if (chinese) "无" else "None"),
                 "heading" to PromptValue.Text(if (chinese) "### 2. 建议：太阳（逆位）" else "### 2. Advice: The Sun (reversed)"),
                 "card_brief" to PromptValue.Text(
-                    if (chinese) "第 2 张（共 2 张），位置「建议」（下一步值得关注的方向）。牌面：太阳，逆位。关键词：迟疑, 过度期待, 暂停。"
+                    if (chinese) "第 2 张（共 2 张）位于「建议」。\n牌面：太阳，逆位。关键词：迟疑、过度期待、暂停。"
                     else "Card 2 of 2 fell in the place called \"Advice\" (what to carry forward).\nThe card is The Sun, reversed. It means: delay, dimmed joy, pause.",
                 ),
             ),
@@ -592,14 +841,19 @@ Keywords: {{keywords}}
         return mapOf(
             "tone" to PromptValue.Text(if (chinese) "平实" else "Grounded"),
             "tone_hint" to PromptValue.Text(
-                "You write tarot readings. You speak straight to the reader as \"you\", in plain everyday sentences. Be grounded, honest and plainspoken. No mysticism for its own sake.",
+                if (chinese) "你负责撰写塔罗解读。直接面向求牌者，以平实、诚恳、清晰的日常语言表达，不要刻意营造神秘感。"
+                else "You write tarot readings. You speak straight to the reader as \"you\", in plain everyday sentences. Be grounded, honest and plainspoken. No mysticism for its own sake.",
             ),
-            "language" to PromptValue.Text(if (chinese) "Simplified Chinese" else "English"),
+            "language" to PromptValue.Text(if (chinese) "简体中文" else "English"),
             "has_language" to PromptValue.Flag(true),
             "summary_heading" to PromptValue.Text(if (chinese) "## 总结" else "## Summary"),
             "question" to PromptValue.Text(if (chinese) "我接下来三个月的工作方向怎么样？" else "How should I approach my work over the next three months?"),
             "has_question" to PromptValue.Flag(true),
             "spread_name" to PromptValue.Text(if (chinese) "两张牌指引" else "Two-Card Guidance"),
+            "spread_description" to PromptValue.Text(if (chinese) "通过两张牌了解当前情况与下一步建议。" else "A two-card reading for the present situation and the next step."),
+            "spread_layout" to PromptValue.Text(if (chinese) "线性排列" else "Linear"),
+            "spread_difficulty" to PromptValue.Text(if (chinese) "初级" else "Beginner"),
+            "spread_card_count" to PromptValue.Number(2),
             "card_count" to PromptValue.Number(2),
             "total" to PromptValue.Number(2),
             "number" to PromptValue.Number(1),
@@ -610,7 +864,17 @@ Keywords: {{keywords}}
             "keywords" to PromptValue.Text(if (chinese) "开始, 信任, 自由" else "beginnings, trust, freedom"),
             "heading" to PromptValue.Text(if (chinese) "### 1. 现状：愚者" else "### 1. Present: The Fool"),
             "card_brief" to sampleCards.first()["card_brief"]!!,
-            "sentence_count" to PromptValue.Text("2 or 3"),
+            "upright_meaning" to sampleCards.first()["upright_meaning"]!!,
+            "reversed_meaning" to sampleCards.first()["reversed_meaning"]!!,
+            "card_description" to sampleCards.first()["card_description"]!!,
+            "element" to sampleCards.first()["element"]!!,
+            "astrology" to sampleCards.first()["astrology"]!!,
+            "numerology" to sampleCards.first()["numerology"]!!,
+            "arcana_type" to sampleCards.first()["arcana_type"]!!,
+            "arcana_number" to sampleCards.first()["arcana_number"]!!,
+            "suit" to sampleCards.first()["suit"]!!,
+            "rank" to sampleCards.first()["rank"]!!,
+            "sentence_count" to PromptValue.Text(if (chinese) "2 至 3" else "2 or 3"),
             "cards" to PromptValue.Items(sampleCards),
             "cards_text" to PromptValue.Text(cardsText),
             "positions" to PromptValue.Items(samplePositions),
